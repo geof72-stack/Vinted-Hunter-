@@ -2,8 +2,8 @@
 
 .brand-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.brand-option{display:flex;align-items:center;gap:9px;margin:0;padding:12px;border:1px solid #34465f;border-radius:11px;background:#0b1424;color:#e2e8f0}.brand-option input{width:18px;height:18px;accent-color:#22d3ee}.custom-brand{margin-top:12px;padding:12px;border:1px solid #26364d;border-radius:12px}.custom-brand label{margin-top:8px}.add-brand-btn{margin-top:10px;width:100%}.custom-chip{display:inline-flex;align-items:center;gap:7px}.custom-chip button{border:0;background:transparent;color:#fff;font-size:17px;padding:0 2px}
 
-/* Liens vers les trois plateformes */
-.platform-actions .vinted-link{background:#22d3ee;color:#082032}.platform-actions .ebay-link{background:#365fa8;color:#fff}.platform-actions .beebs-link{background:#f0b84b;color:#1b2430}.platform-actions .edit-btn{margin-left:auto}
+/* Liens vers les plateformes */
+.platform-actions .vinted-link{background:#22d3ee;color:#082032}.platform-actions .ebay-link{background:#365fa8;color:#fff}.platform-actions .edit-btn{margin-left:auto}
 .disabled-link{opacity:.45;pointer-events:none}
 .card-hint{font-size:11px;line-height:1.45;color:#8292a8;margin:9px 0 0}
 @media(max-width:390px){.platform-actions .edit-btn{margin-left:0}}

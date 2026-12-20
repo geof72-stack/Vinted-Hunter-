@@ -79,12 +79,7 @@ function leboncoinUrl(item) {
   }
   return url.toString();
 }
-function beebsUrl(item) {
-  // Format de recherche confirmé depuis un lien Beebs copié par l'utilisateur.
-  const url = new URL("https://www.beebs.app/fr/search");
-  url.searchParams.set("searchText", item.keywords || "");
-  return url.toString();
-}
+
 function vintedUrl(item) {
   const url = new URL("https://www.vinted.fr/catalog");
   url.searchParams.set("search_text", item.keywords);
@@ -122,11 +117,10 @@ function render() {
       <div class="card-actions platform-actions">
         <a class="open-link vinted-link ${item.enabled ? '' : 'disabled-link'}" href="${vintedUrl(item)}" target="_blank" rel="noopener">Vinted ↗</a>
         <a class="open-link ebay-link ${item.enabled ? '' : 'disabled-link'}" href="${ebayUrl(item)}" target="_blank" rel="noopener">eBay ↗</a>
-        <a class="open-link beebs-link ${item.enabled ? '' : 'disabled-link'}" href="${beebsUrl(item)}" target="_blank" rel="noopener">Beebs ↗</a>
         <a class="open-link leboncoin-link ${item.enabled ? '' : 'disabled-link'}" href="${leboncoinUrl(item)}" target="_blank" rel="noopener">Leboncoin ↗</a>
         <button class="edit-btn" type="button" data-edit="${escapeHtml(item.id)}">Modifier</button>
       </div>
-      <p class="card-hint">${unknown.length ? 'Certaines marques sans identifiant ne sont pas transmises à Vinted. Modifie la recherche pour ajouter leur ID. ' : ''}Vinted : mots-clés, marques et prix. eBay : mots-clés, prix et nouveautés en premier. Beebs : mots-clés ; ajuste les filtres sur Beebs. Leboncoin : mots-clés et fourchette de prix ; vérifie le tri et les filtres sur le site. Les mots exclus restent à vérifier manuellement.</p>
+      <p class="card-hint">${unknown.length ? 'Certaines marques sans identifiant ne sont pas transmises à Vinted. Modifie la recherche pour ajouter leur ID. ' : ''}Vinted : mots-clés, marques et prix. eBay : mots-clés, prix et nouveautés en premier. Leboncoin : mots-clés et fourchette de prix ; vérifie le tri et les filtres sur le site. Les mots exclus restent à vérifier manuellement.</p>
     </article>`;
   }).join("");
   list.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => edit(button.dataset.edit)));
