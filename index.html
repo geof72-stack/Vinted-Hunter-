@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Vinted Hunter">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>Vinted Hunter</title>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div>
+        <p class="eyebrow">COLLECTOR RADAR</p>
+        <h1>Vinted Hunter</h1>
+        <p class="sub">Tes recherches, au même endroit.</p>
+      </div>
+      <div class="logo">VH</div>
+    </header>
+
+    <section class="summary">
+      <div><span class="muted">Recherches actives</span><strong id="activeCount">1</strong></div>
+      <div><span class="muted">Budget max. enregistré</span><strong id="maxBudget">30 €</strong></div>
+    </section>
+
+    <section class="section-head">
+      <div><h2>Mes recherches</h2><p class="muted">Ouvre chaque recherche sur Vinted pour consulter les annonces.</p></div>
+      <button class="primary" id="addBtn">＋ Ajouter</button>
+    </section>
+
+    <section id="searchList" class="search-list" aria-live="polite"></section>
+
+    <section class="notice">
+      <strong>Comment fonctionnent les alertes ?</strong>
+      <p>Cette première version centralise tes critères et ouvre les résultats sur Vinted. Les alertes et le compteur de nouvelles annonces restent gérés par Vinted. Aucun robot ne collecte les annonces en arrière-plan.</p>
+    </section>
+
+    <footer>Vinted Hunter · Prototype personnel</footer>
+  </main>
+
+  <dialog id="editor">
+    <form method="dialog" id="searchForm">
+      <div class="dialog-head"><h2 id="formTitle">Nouvelle recherche</h2><button class="icon-btn" value="cancel" aria-label="Fermer">✕</button></div>
+      <input type="hidden" id="searchId">
+      <label for="keywords">Mots-clés</label>
+      <input id="keywords" required maxlength="100" placeholder="Ex. Funko Pop">
+      <label for="maxPrice">Prix maximum (€)</label>
+      <input id="maxPrice" type="number" min="0" step="0.01" required value="30">
+      <label for="excluded">Mots à exclure (séparés par des virgules)</label>
+      <input id="excluded" placeholder="endommagé, sans boîte">
+      <label class="toggle"><input id="enabled" type="checkbox" checked> Recherche active</label>
+      <div class="actions">
+        <button type="button" class="secondary" id="deleteBtn" hidden>Supprimer</button>
+        <span class="spacer"></span>
+        <button value="cancel" class="secondary">Annuler</button>
+        <button type="submit" class="primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
