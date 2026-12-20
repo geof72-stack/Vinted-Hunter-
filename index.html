@@ -49,9 +49,14 @@
       <div class="dialog-head"><h2 id="formTitle">Nouvelle recherche</h2><button class="icon-btn" value="cancel" aria-label="Fermer">✕</button></div>
       <input type="hidden" id="searchId">
       <label for="keywords">Mots-clés</label>
-      <input id="keywords" required maxlength="100" placeholder="Ex. Funko Pop">
-      <label for="maxPrice">Prix maximum (€)</label>
-      <input id="maxPrice" type="number" min="0" step="0.01" required value="30" inputmode="decimal">
+      <input id="keywords" required maxlength="100" placeholder="Ex. Figurine collector">
+      <label for="brands">Marques (une ou plusieurs, séparées par des virgules)</label>
+      <input id="brands" maxlength="240" placeholder="Ex. Funko, Bandai, Hasbro">
+      <p class="field-help">Les marques sont mémorisées ici. Sur Vinted, sélectionne-les aussi dans le filtre « Marque » : Vinted utilise des identifiants internes pour ce filtre.</p>
+      <div class="price-grid">
+        <div><label for="minPrice">Prix minimum (€)</label><input id="minPrice" type="number" min="0" step="0.01" value="0" inputmode="decimal"></div>
+        <div><label for="maxPrice">Prix maximum (€)</label><input id="maxPrice" type="number" min="0" step="0.01" required value="30" inputmode="decimal"></div>
+      </div>
       <label for="excluded">Mots à exclure (séparés par des virgules)</label>
       <input id="excluded" maxlength="200" placeholder="endommagé, sans boîte">
       <label class="toggle"><input id="enabled" type="checkbox" checked> Recherche active</label>

@@ -1,15 +1,19 @@
 # Vinted Hunter
 
-PWA personnelle pour centraliser plusieurs recherches Vinted de collectibles.
+PWA légère pour enregistrer plusieurs recherches de collection sur Vinted.
 
-## Fonctions
-- Ajouter, modifier, mettre en pause et supprimer plusieurs recherches.
-- Enregistrer les recherches localement sur l'appareil.
-- Ouvrir les résultats Vinted avec le mot-clé et le prix maximum transmis dans l'URL.
-- Afficher les mots exclus à vérifier manuellement sur Vinted.
+## Fonctionnalités
+- Plusieurs recherches indépendantes.
+- Mots-clés, une ou plusieurs marques, prix minimum et maximum.
+- Mots à exclure et activation/pause d'une recherche.
+- Liens directs vers les résultats Vinted avec mot-clé et fourchette de prix.
+- Données conservées localement dans le navigateur.
 
-## Mise à jour sur GitHub Pages
-Remplacer `index.html`, `app.js`, `styles.css` et ce `README.md` dans le dépôt, en conservant `manifest.webmanifest`, `sw.js` et le dossier `icons`.
+## Important concernant les marques
+Les noms de marques sont enregistrés et affichés dans Vinted Hunter. Vinted utilise des identifiants internes pour son filtre « Marque » ; l'application ne peut donc pas appliquer automatiquement les marques à partir de simples noms. Après ouverture des résultats, sélectionnez les marques souhaitées dans le filtre Vinted.
 
-## Notifications
-Cette version ne collecte pas les annonces et n'envoie pas de notifications Vinted Hunter en arrière-plan. Pour recevoir des alertes maintenant, enregistrer chaque recherche dans l'application Vinted et autoriser ses notifications sur iOS. Toute surveillance indépendante nécessiterait une source de données autorisée par Vinted et un serveur d'envoi de notifications.
+## Alertes
+Vinted Hunter ne récupère pas les annonces et n'envoie pas ses propres notifications. Pour les alertes, enregistrez chaque recherche dans Vinted et activez les notifications officielles. Toute automatisation de collecte doit utiliser une source autorisée.
+
+## Publication
+Déployer le contenu de ce dossier à la racine du dépôt GitHub Pages existant, en conservant `manifest.webmanifest`, `sw.js` et le dossier `icons`.
