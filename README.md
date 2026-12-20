@@ -22,3 +22,7 @@ Les liens utilisent les paramètres de recherche du site Vinted, qui peuvent év
 - La sélection de la marque Funko (ID 295656) ou Funko Pop (ID 15436642) transmet automatiquement les deux identifiants à Vinted.
 - Le mot-clé reste distinct du filtre de marque.
 - Les autres marques sélectionnées conservent leurs identifiants individuels.
+
+
+## Tri des résultats Vinted
+Les liens de recherche ajoutent automatiquement `order=newest_first` pour afficher les annonces les plus récentes en premier.

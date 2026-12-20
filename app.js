@@ -63,6 +63,7 @@ function priceLabel(item) {
 function vintedUrl(item) {
   const url = new URL("https://www.vinted.fr/catalog");
   url.searchParams.set("search_text", item.keywords);
+  url.searchParams.set("order", "newest_first");
   const min = Number(item.minPrice), max = Number(item.maxPrice);
   if (Number.isFinite(min) && min > 0) url.searchParams.set("price_from", String(min));
   if (Number.isFinite(max) && max > 0) url.searchParams.set("price_to", String(max));
