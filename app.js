@@ -60,9 +60,21 @@ function priceLabel(item) {
   if (min > 0) return `≥ ${euro(min)} €`;
   return `≤ ${euro(max)} €`;
 }
+function marketplaceKeywords(item) {
+  // Sur eBay et Leboncoin, les marques sont ajoutées aux mots-clés
+  // car ces plateformes n'utilisent pas les identifiants de marque Vinted.
+  // Les marques doivent apparaître avant les mots-clés sur eBay et Leboncoin.
+  const terms = [...(item.brands || []).map(brand => brand.name || ""), item.keywords || ""]
+    .map(value => String(value).trim()).filter(Boolean);
+  const unique = [];
+  for (const term of terms) {
+    if (!unique.some(existing => existing.toLocaleLowerCase("fr") === term.toLocaleLowerCase("fr"))) unique.push(term);
+  }
+  return unique.join(" ");
+}
 function ebayUrl(item) {
   const url = new URL("https://www.ebay.fr/sch/i.html");
-  url.searchParams.set("_nkw", item.keywords || "");
+  url.searchParams.set("_nkw", marketplaceKeywords(item));
   url.searchParams.set("_sop", "10"); // Nouveautés en premier
   const min = Number(item.minPrice), max = Number(item.maxPrice);
   if (Number.isFinite(min) && min > 0) url.searchParams.set("_udlo", String(min));
@@ -72,7 +84,8 @@ function ebayUrl(item) {
 function leboncoinUrl(item) {
   // URL publique de recherche Leboncoin : mots-clés et fourchette de prix.
   const url = new URL("https://www.leboncoin.fr/recherche");
-  if (item.keywords) url.searchParams.set("text", item.keywords);
+  const query = marketplaceKeywords(item);
+  if (query) url.searchParams.set("text", query);
   const min = Number(item.minPrice), max = Number(item.maxPrice);
   if ((Number.isFinite(min) && min > 0) || (Number.isFinite(max) && max > 0)) {
     url.searchParams.set("price", `${min > 0 ? min : ""}-${max > 0 ? max : ""}`);
@@ -120,7 +133,7 @@ function render() {
         <a class="open-link leboncoin-link ${item.enabled ? '' : 'disabled-link'}" href="${leboncoinUrl(item)}" target="_blank" rel="noopener">Leboncoin ↗</a>
         <button class="edit-btn" type="button" data-edit="${escapeHtml(item.id)}">Modifier</button>
       </div>
-      <p class="card-hint">${unknown.length ? 'Certaines marques sans identifiant ne sont pas transmises à Vinted. Modifie la recherche pour ajouter leur ID. ' : ''}Vinted : mots-clés, marques et prix. eBay : mots-clés, prix et nouveautés en premier. Leboncoin : mots-clés et fourchette de prix ; vérifie le tri et les filtres sur le site. Les mots exclus restent à vérifier manuellement.</p>
+      <p class="card-hint">${unknown.length ? 'Certaines marques sans identifiant ne sont pas transmises à Vinted. Modifie la recherche pour ajouter leur ID. ' : ''}Vinted : mots-clés, marques et prix. eBay et Leboncoin : mots-clés + marques et fourchette de prix ; eBay affiche les nouveautés en premier ; vérifie le tri et les filtres sur le site. Les mots exclus restent à vérifier manuellement.</p>
     </article>`;
   }).join("");
   list.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => edit(button.dataset.edit)));
