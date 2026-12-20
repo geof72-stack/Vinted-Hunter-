@@ -94,9 +94,14 @@ function leboncoinUrl(item) {
   return url.toString().replace(/\+/g, "%20");
 }
 
+function vintedSearchTerms(value) {
+  // Vinted interprète parfois le caractère + comme un caractère littéral.
+  // Le convertir en espace avant l'encodage garantit des mots séparés.
+  return String(value || "").replace(/\+/g, " ").replace(/\s+/g, " ").trim();
+}
 function vintedUrl(item) {
   const url = new URL("https://www.vinted.fr/catalog");
-  url.searchParams.set("search_text", item.keywords);
+  url.searchParams.set("search_text", vintedSearchTerms(item.keywords));
   url.searchParams.set("order", "newest_first");
   const min = Number(item.minPrice), max = Number(item.maxPrice);
   if (Number.isFinite(min) && min > 0) url.searchParams.set("price_from", String(min));
@@ -212,7 +217,7 @@ document.getElementById('takeQuotePhoto').addEventListener('click', () => docume
 document.getElementById('chooseQuotePhoto').addEventListener('click', () => document.getElementById('quotePhotoLibrary').click());
 function quoteSearchText() {
   const selected = [...document.querySelectorAll('#quoteBrandOptions input:checked')].map(input => input.value);
-  return [...new Set(selected), quoteQuery.value.trim()].filter(Boolean).join(' ');
+  return vintedSearchTerms([...new Set(selected), quoteQuery.value].filter(Boolean).join(' '));
 }
 function updateQuoteLinks() {
   const q = quoteSearchText();
