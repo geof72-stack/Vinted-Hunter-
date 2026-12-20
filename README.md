@@ -1,19 +1,18 @@
-# Vinted Hunter
+# Vinted Hunter — marques Vinted vérifiées
 
-PWA légère pour enregistrer plusieurs recherches de collection sur Vinted.
+Cette mise à jour conserve les recherches déjà enregistrées dans le navigateur (même clé localStorage).
 
-## Fonctionnalités
-- Plusieurs recherches indépendantes.
-- Mots-clés, une ou plusieurs marques, prix minimum et maximum.
-- Mots à exclure et activation/pause d'une recherche.
-- Liens directs vers les résultats Vinted avec mot-clé et fourchette de prix.
-- Données conservées localement dans le navigateur.
+## Marques natives intégrées
+- Funko Pop — ID Vinted `15436642` (lien de marque extrait d'une annonce Vinted).
+- Pokémon — ID Vinted `191646` (page officielle `https://www.vinted.fr/brand/191646-pokemon`).
 
-## Important concernant les marques
-Les noms de marques sont enregistrés et affichés dans Vinted Hunter. Vinted utilise des identifiants internes pour son filtre « Marque » ; l'application ne peut donc pas appliquer automatiquement les marques à partir de simples noms. Après ouverture des résultats, sélectionnez les marques souhaitées dans le filtre Vinted.
+Les identifiants sont transmis dans les liens de recherche sous forme `brand_ids[]`. Les prix utilisent `price_from` et `price_to`.
 
-## Alertes
-Vinted Hunter ne récupère pas les annonces et n'envoie pas ses propres notifications. Pour les alertes, enregistrez chaque recherche dans Vinted et activez les notifications officielles. Toute automatisation de collecte doit utiliser une source autorisée.
+## Ajouter une autre marque
+Depuis une page de marque Vinted, relever l'ID numérique dans l'adresse : `/brand/ID-nom`. Saisir le nom et cet ID dans le formulaire. Ne pas deviner l'ID.
 
-## Publication
-Déployer le contenu de ce dossier à la racine du dépôt GitHub Pages existant, en conservant `manifest.webmanifest`, `sw.js` et le dossier `icons`.
+## Compatibilité
+Les anciennes marques enregistrées comme simples textes sont conservées. Si elles ne correspondent pas aux deux marques vérifiées, elles restent affichées mais ne sont pas ajoutées au filtre Vinted tant qu'un ID numérique valide n'est pas renseigné.
+
+## Limites
+Les liens utilisent les paramètres de recherche du site Vinted, qui peuvent évoluer. Les mots exclus restent indicatifs et doivent être vérifiés sur Vinted. Cette PWA ne collecte pas les annonces et n'envoie pas de notifications autonomes.
