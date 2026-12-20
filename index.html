@@ -24,7 +24,7 @@
     </header>
 
     <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button></nav>
-    <section id="searchesView">
+    <section id="searchesPanel">
     <section class="summary" aria-label="Résumé">
       <div><span class="muted">Recherches actives</span><strong id="activeCount">1</strong></div>
       <div><span class="muted">Budget maximum</span><strong id="maxBudget">30 €</strong></div>
@@ -44,26 +44,35 @@
     </section>
 
     </section>
-    <section id="quotesView" hidden>
-      <div class="section-head"><div><h2>Estimer une cote</h2><p class="muted">Compare les annonces et les ventes pour estimer la valeur d’un objet.</p></div></div>
-      <section class="quote-panel">
-        <label for="quoteBrand">Marque</label><input id="quoteBrand" placeholder="Ex. Funko">
-        <label for="quoteKeywords">Modèle / mots-clés</label><input id="quoteKeywords" placeholder="Ex. Zoro 3500">
-        <button type="button" class="primary full" id="quoteSearchBtn">Rechercher sur les plateformes</button>
-        <div class="quote-links" id="quoteLinks"></div>
-      </section>
-      <section class="quote-panel">
-        <h3>Prix relevés (€)</h3><p class="muted">Après avoir consulté les résultats, colle les prix séparés par des virgules. Les moyennes seront calculées à partir des prix saisis.</p>
-        <div class="quote-source"><h4>Vinted – annonces en cours</h4><input id="pricesVinted" inputmode="decimal" placeholder="Ex. 25, 29.90, 32"></div>
-        <div class="quote-source"><h4>eBay – annonces en cours</h4><input id="pricesEbayActive" inputmode="decimal" placeholder="Ex. 24, 30, 35"></div>
-        <div class="quote-source"><h4>eBay – ventes réussies</h4><input id="pricesEbaySold" inputmode="decimal" placeholder="Ex. 20, 26, 28"></div>
-        <div class="quote-source"><h4>Leboncoin – annonces en cours</h4><input id="pricesLbc" inputmode="decimal" placeholder="Ex. 22, 27, 31"></div>
-        <button type="button" class="primary full" id="calculateQuoteBtn">Calculer les moyennes</button>
-        <div id="quoteResults" class="quote-results" aria-live="polite"><p class="muted">Les moyennes apparaîtront ici.</p></div>
-      </section>
-      <p class="small-note">Les plateformes ne fournissent pas toutes un accès public permettant de récupérer automatiquement leurs annonces et historiques de ventes. Les prix ne sont donc pas collectés automatiquement : saisis les prix observés. Les ventes réussies eBay sont distinctes des annonces encore en vente.</p>
+    <section id="quotesPanel" hidden>
+      <div class="section-head"><div><h2>Estimer une cote</h2><p class="muted">Recherche un objet sur les trois plateformes et compare les prix relevés.</p></div></div>
+      <div class="quote-card">
+        <label for="quotePhoto">Importer une photo</label>
+        <input id="quotePhoto" type="file" accept="image/*" capture="environment">
+        <img id="quotePreview" alt="Aperçu de la photo" hidden>
+        <p class="field-help">La photo reste sur cet appareil. Sans service externe, l’application ne peut pas identifier automatiquement l’objet ni envoyer l’image aux plateformes. Saisis son nom ou sa référence ci-dessous pour lancer les recherches.</p>
+        <label for="quoteQuery">Marque, modèle ou référence</label>
+        <input id="quoteQuery" maxlength="140" placeholder="Ex. Funko Pop Zoro 3500">
+        <div class="quote-platforms">
+          <a id="quoteVinted" class="open-link vinted-link" target="_blank" rel="noopener">Vinted ↗</a>
+          <a id="quoteEbay" class="open-link ebay-link" target="_blank" rel="noopener">eBay ↗</a>
+          <a id="quoteLbc" class="open-link leboncoin-link" target="_blank" rel="noopener">Leboncoin ↗</a>
+        </div>
+      </div>
+      <div class="quote-card">
+        <h3>Relevé des prix</h3>
+        <p class="field-help">Les sites ne permettent pas tous une lecture automatique des prix depuis cette application. Ajoute les prix affichés après consultation : les moyennes seront calculées automatiquement ici.</p>
+        <div class="price-grid">
+          <div><label for="quotePlatform">Plateforme / type</label><select id="quotePlatform"><option value="Vinted">Vinted · annonces en cours</option><option value="eBay en cours">eBay · ventes en cours</option><option value="eBay vendues">eBay · ventes réussies</option><option value="Leboncoin">Leboncoin · annonces en cours</option></select></div>
+          <div><label for="quotePrice">Prix (€)</label><input id="quotePrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex. 25,00"></div>
+        </div>
+        <button type="button" class="primary" id="addQuotePrice">Ajouter ce prix</button>
+        <div id="quoteStats" class="quote-stats"></div>
+        <div id="quoteRows" class="quote-rows"></div>
+        <button type="button" class="secondary" id="clearQuotes">Effacer les relevés</button>
+      </div>
     </section>
-    <footer>Vinted Hunter · Tes recherches restent enregistrées sur cet appareil.</footer>
+    <footer>Vinted Hunter · Tes recherches et relevés restent enregistrés sur cet appareil.</footer>
   </main>
 
   <dialog id="editor">

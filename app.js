@@ -215,50 +215,49 @@ document.getElementById("deleteBtn").addEventListener("click", () => {
   if (id && confirm("Supprimer cette recherche ?")) { searches = searches.filter(search => search.id !== id); save(); editor.close(); }
 });
 
-// Navigation entre les deux espaces.
-document.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => {
-  document.querySelectorAll("[data-tab]").forEach(tab => tab.classList.toggle("active", tab === button));
-  document.getElementById("searchesView").hidden = button.dataset.tab !== "searches";
-  document.getElementById("quotesView").hidden = button.dataset.tab !== "quotes";
+// Navigation entre Recherches et Cotes
+const searchesPanel = document.getElementById("searchesPanel");
+const quotesPanel = document.getElementById("quotesPanel");
+document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener("click", () => {
+  const quotes = button.dataset.tab === "quotes";
+  searchesPanel.hidden = quotes; quotesPanel.hidden = !quotes;
+  document.querySelectorAll(".tab-btn").forEach(tab => tab.classList.toggle("active", tab === button));
 }));
-function quoteSearchUrls() {
-  const brand = document.getElementById("quoteBrand").value.trim();
-  const keywords = document.getElementById("quoteKeywords").value.trim();
-  const query = [brand, keywords].filter(Boolean).join(" ");
-  if (!query) { alert("Indique une marque ou un modèle à rechercher."); return; }
-  const vinted = new URL("https://www.vinted.fr/catalog");
-  vinted.searchParams.set("search_text", query); vinted.searchParams.set("order", "newest_first");
-  const ebayActive = new URL("https://www.ebay.fr/sch/i.html");
-  ebayActive.searchParams.set("_nkw", query); ebayActive.searchParams.set("_sop", "10");
-  const ebaySold = new URL("https://www.ebay.fr/sch/i.html");
-  ebaySold.searchParams.set("_nkw", query); ebaySold.searchParams.set("LH_Complete", "1"); ebaySold.searchParams.set("LH_Sold", "1");
-  const lbc = new URL("https://www.leboncoin.fr/recherche"); lbc.searchParams.set("text", query);
-  document.getElementById("quoteLinks").innerHTML = [
-    ["Vinted – annonces", vinted.toString()], ["eBay – en vente", ebayActive.toString()],
-    ["eBay – ventes réussies", ebaySold.toString()], ["Leboncoin – annonces", lbc.toString().replace(/\+/g, "%20")]
-  ].map(([label, url]) => `<a href="${url}" target="_blank" rel="noopener">${label} ↗</a>`).join("");
+
+// Recherche Cotes : liens directs et relevés de prix conservés localement.
+const QUOTE_KEY = "vinted-hunter-price-observations-v1";
+let quoteObservations = [];
+try { quoteObservations = JSON.parse(localStorage.getItem(QUOTE_KEY) || "[]"); if (!Array.isArray(quoteObservations)) quoteObservations = []; } catch { quoteObservations = []; }
+const quoteQuery = document.getElementById("quoteQuery");
+function updateQuoteLinks() {
+  const q = quoteQuery.value.trim();
+  const v = new URL("https://www.vinted.fr/catalog"); v.searchParams.set("search_text", q); v.searchParams.set("order", "newest_first");
+  const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", q); e.searchParams.set("_sop", "10");
+  const l = new URL("https://www.leboncoin.fr/recherche"); l.searchParams.set("text", q);
+  document.getElementById("quoteVinted").href = v.toString();
+  document.getElementById("quoteEbay").href = e.toString();
+  document.getElementById("quoteLbc").href = l.toString().replace(/\+/g, "%20");
+  ["quoteVinted","quoteEbay","quoteLbc"].forEach(id => { document.getElementById(id).style.opacity = q ? "1" : ".45"; });
 }
-document.getElementById("quoteSearchBtn").addEventListener("click", quoteSearchUrls);
-function parsePrices(value) {
-  return value.split(/[;,\n]+/).map(v => Number(v.trim().replace(/€/g, "").replace(/\s/g, "").replace(",", "."))).filter(v => Number.isFinite(v) && v > 0);
-}
-function priceStats(values) {
-  if (!values.length) return null;
-  return { count: values.length, avg: values.reduce((a,b)=>a+b,0)/values.length, min: Math.min(...values), max: Math.max(...values) };
-}
-document.getElementById("calculateQuoteBtn").addEventListener("click", () => {
-  const sources = [
-    ["Vinted – annonces en cours", "pricesVinted"],
-    ["eBay – annonces en cours", "pricesEbayActive"],
-    ["eBay – ventes réussies", "pricesEbaySold"],
-    ["Leboncoin – annonces en cours", "pricesLbc"]
-  ];
-  const stats = sources.map(([label,id]) => [label, priceStats(parsePrices(document.getElementById(id).value))]);
-  const rows = stats.map(([label,s]) => s ? `<div class="quote-result"><span>${label}<br><small>${s.count} prix · min ${euro(s.min)} € · max ${euro(s.max)} €</small></span><strong>${euro(s.avg)} €</strong></div>` : `<div class="quote-result"><span>${label}</span><strong>—</strong></div>`).join("");
-  const available = stats.map(([,s])=>s).filter(Boolean);
-  const overall = available.length ? available.reduce((sum,s)=>sum+s.avg,0)/available.length : null;
-  document.getElementById("quoteResults").innerHTML = rows + (overall !== null ? `<div class="quote-average">Moyenne des plateformes renseignées : ${euro(overall)} €</div><p class="muted">Moyenne simple des moyennes par plateforme, chaque plateforme ayant le même poids.</p>` : `<p class="muted">Saisis au moins un prix pour calculer une moyenne.</p>`);
+quoteQuery.addEventListener("input", updateQuoteLinks); updateQuoteLinks();
+document.getElementById("quotePhoto").addEventListener("change", event => {
+  const file = event.target.files && event.target.files[0]; const preview = document.getElementById("quotePreview");
+  if (!file) { preview.hidden = true; preview.removeAttribute("src"); return; }
+  if (!file.type.startsWith("image/")) { alert("Choisis une image."); event.target.value = ""; return; }
+  const reader = new FileReader(); reader.onload = () => { preview.src = reader.result; preview.hidden = false; }; reader.readAsDataURL(file);
 });
+function euroQuote(n) { return Number(n).toLocaleString("fr-FR", {style:"currency",currency:"EUR"}); }
+function renderQuoteObservations() {
+  const groups = ["Vinted","eBay en cours","eBay vendues","Leboncoin"];
+  const stats = groups.map(group => { const vals = quoteObservations.filter(x => x.platform === group).map(x => Number(x.price)).filter(Number.isFinite); const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null; return `<div class="quote-stat"><span class="muted">${group}</span><strong>${avg === null ? "—" : euroQuote(avg)}</strong><span class="muted">${vals.length} prix relevé(s)</span></div>`; }).join("");
+  document.getElementById("quoteStats").innerHTML = stats;
+  document.getElementById("quoteRows").innerHTML = quoteObservations.map((x,i)=>`<div class="quote-row"><span>${escapeHtml(x.platform)}</span><strong>${euroQuote(x.price)}</strong><button type="button" data-quote-remove="${i}" aria-label="Supprimer">×</button></div>`).join("");
+  document.querySelectorAll("[data-quote-remove]").forEach(btn=>btn.addEventListener("click",()=>{quoteObservations.splice(Number(btn.dataset.quoteRemove),1); saveQuoteObservations();}));
+}
+function saveQuoteObservations(){localStorage.setItem(QUOTE_KEY,JSON.stringify(quoteObservations));renderQuoteObservations();}
+document.getElementById("addQuotePrice").addEventListener("click",()=>{const price=Number(document.getElementById("quotePrice").value);if(!Number.isFinite(price)||price<=0){alert("Indique un prix supérieur à zéro.");return;}quoteObservations.unshift({platform:document.getElementById("quotePlatform").value,price});document.getElementById("quotePrice").value="";saveQuoteObservations();});
+document.getElementById("clearQuotes").addEventListener("click",()=>{if(confirm("Effacer tous les prix relevés ?")){quoteObservations=[];saveQuoteObservations();}});
+renderQuoteObservations();
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});
 render();
