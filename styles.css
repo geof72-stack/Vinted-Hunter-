@@ -7,3 +7,6 @@
 .disabled-link{opacity:.45;pointer-events:none}
 .card-hint{font-size:11px;line-height:1.45;color:#8292a8;margin:9px 0 0}
 @media(max-width:390px){.platform-actions .edit-btn{margin-left:0}}
+
+/* Bouton Leboncoin */
+.platform-actions .leboncoin-link{background:#f2c230;color:#202020}

@@ -35,3 +35,8 @@ Chaque recherche propose désormais des liens vers Vinted, eBay.fr et Beebs.
 - Beebs : ouverture d'une recherche par mots-clés ; les filtres et le tri doivent être vérifiés/ajustés sur Beebs.
 
 Les plateformes appliquent leurs propres règles de recherche. Les exclusions et les identifiants de marque Vinted ne sont pas automatiquement transposés sur eBay ou Beebs.
+
+
+## Recherche multi-plateformes
+
+Chaque recherche propose désormais des liens vers Vinted, eBay, Beebs et Leboncoin. Le lien Leboncoin transmet les mots-clés et, lorsqu’ils sont renseignés, les prix minimum et maximum. Le tri et certains filtres restent à vérifier sur Leboncoin après ouverture.

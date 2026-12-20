@@ -69,6 +69,16 @@ function ebayUrl(item) {
   if (Number.isFinite(max) && max > 0) url.searchParams.set("_udhi", String(max));
   return url.toString();
 }
+function leboncoinUrl(item) {
+  // URL publique de recherche Leboncoin : mots-clés et fourchette de prix.
+  const url = new URL("https://www.leboncoin.fr/recherche");
+  if (item.keywords) url.searchParams.set("text", item.keywords);
+  const min = Number(item.minPrice), max = Number(item.maxPrice);
+  if ((Number.isFinite(min) && min > 0) || (Number.isFinite(max) && max > 0)) {
+    url.searchParams.set("price", `${min > 0 ? min : ""}-${max > 0 ? max : ""}`);
+  }
+  return url.toString();
+}
 function beebsUrl(item) {
   // Beebs permet la recherche par mots-clés sur son site. Les filtres avancés
   // (marque, prix et tri) restent à ajuster sur Beebs après ouverture.
@@ -116,7 +126,7 @@ function render() {
         <a class="open-link beebs-link ${item.enabled ? '' : 'disabled-link'}" href="${beebsUrl(item)}" target="_blank" rel="noopener">Beebs ↗</a>
         <button class="edit-btn" type="button" data-edit="${escapeHtml(item.id)}">Modifier</button>
       </div>
-      <p class="card-hint">${unknown.length ? 'Certaines marques sans identifiant ne sont pas transmises à Vinted. Modifie la recherche pour ajouter leur ID. ' : ''}Vinted : mots-clés, marques et prix. eBay : mots-clés, prix et nouveautés en premier. Beebs : mots-clés ; ajuste les filtres et le tri sur Beebs. Les mots exclus restent à vérifier manuellement.</p>
+      <p class="card-hint">${unknown.length ? 'Certaines marques sans identifiant ne sont pas transmises à Vinted. Modifie la recherche pour ajouter leur ID. ' : ''}Vinted : mots-clés, marques et prix. eBay : mots-clés, prix et nouveautés en premier. Beebs : mots-clés ; ajuste les filtres sur Beebs. Leboncoin : mots-clés et fourchette de prix ; vérifie le tri et les filtres sur le site. Les mots exclus restent à vérifier manuellement.</p>
     </article>`;
   }).join("");
   list.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => edit(button.dataset.edit)));
