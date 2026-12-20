@@ -18,29 +18,30 @@
       <div>
         <p class="eyebrow">COLLECTOR RADAR</p>
         <h1>Vinted Hunter</h1>
-        <p class="sub">Tes recherches, au même endroit.</p>
+        <p class="sub">Toutes tes recherches de collection au même endroit.</p>
       </div>
-      <div class="logo">VH</div>
+      <div class="logo" aria-hidden="true">VH</div>
     </header>
 
-    <section class="summary">
+    <section class="summary" aria-label="Résumé">
       <div><span class="muted">Recherches actives</span><strong id="activeCount">1</strong></div>
-      <div><span class="muted">Budget max. enregistré</span><strong id="maxBudget">30 €</strong></div>
+      <div><span class="muted">Budget maximum</span><strong id="maxBudget">30 €</strong></div>
     </section>
 
     <section class="section-head">
-      <div><h2>Mes recherches</h2><p class="muted">Ouvre chaque recherche sur Vinted pour consulter les annonces.</p></div>
-      <button class="primary" id="addBtn">＋ Ajouter</button>
+      <div><h2>Mes recherches</h2><p class="muted">Ajoute autant de recherches que tu veux, puis ouvre leurs résultats sur Vinted.</p></div>
+      <button class="primary" id="addBtn" type="button">＋ Ajouter</button>
     </section>
 
     <section id="searchList" class="search-list" aria-live="polite"></section>
 
     <section class="notice">
-      <strong>Comment fonctionnent les alertes ?</strong>
-      <p>Cette première version centralise tes critères et ouvre les résultats sur Vinted. Les alertes et le compteur de nouvelles annonces restent gérés par Vinted. Aucun robot ne collecte les annonces en arrière-plan.</p>
+      <div class="notice-title"><span class="notice-icon">🔔</span><strong>Recevoir les alertes dès maintenant</strong></div>
+      <p>Pour chaque recherche, ouvre Vinted et enregistre aussi la recherche dans ton compte. Active les notifications Vinted dans les réglages de ton iPhone : Vinted pourra alors t'avertir des nouvelles annonces selon ses propres alertes.</p>
+      <p class="small-note">Vinted Hunter ne surveille pas encore les annonces en arrière-plan et n'envoie pas ses propres notifications. Cela nécessiterait un service serveur et une source de données autorisée par Vinted.</p>
     </section>
 
-    <footer>Vinted Hunter · Prototype personnel</footer>
+    <footer>Vinted Hunter · Tes recherches restent enregistrées sur cet appareil.</footer>
   </main>
 
   <dialog id="editor">
@@ -50,9 +51,9 @@
       <label for="keywords">Mots-clés</label>
       <input id="keywords" required maxlength="100" placeholder="Ex. Funko Pop">
       <label for="maxPrice">Prix maximum (€)</label>
-      <input id="maxPrice" type="number" min="0" step="0.01" required value="30">
+      <input id="maxPrice" type="number" min="0" step="0.01" required value="30" inputmode="decimal">
       <label for="excluded">Mots à exclure (séparés par des virgules)</label>
-      <input id="excluded" placeholder="endommagé, sans boîte">
+      <input id="excluded" maxlength="200" placeholder="endommagé, sans boîte">
       <label class="toggle"><input id="enabled" type="checkbox" checked> Recherche active</label>
       <div class="actions">
         <button type="button" class="secondary" id="deleteBtn" hidden>Supprimer</button>

@@ -1,25 +1,15 @@
-# Vinted Hunter — prototype PWA
+# Vinted Hunter
 
-## Inclus
-- Gestion locale de recherches (ajout, modification, suppression, pause).
-- Recherche initiale préconfigurée : `Funko Pop`, budget maximum `30 €`, exclusions `endommagé` et `sans boîte`.
-- Ouverture de la recherche par mots-clés sur Vinted.
-- Interface responsive pensée pour iPhone.
-- Manifest PWA et service worker minimal.
+PWA personnelle pour centraliser plusieurs recherches Vinted de collectibles.
 
-## Limites
-Cette version ne collecte pas les annonces, ne lit pas les alertes privées Vinted et n'envoie pas de notifications Telegram ou push pour chaque annonce. Elle centralise les critères et ouvre Vinted. Le filtre de prix et les exclusions doivent être appliqués/vérifiés sur Vinted. Les données sont stockées dans le navigateur de l'appareil.
+## Fonctions
+- Ajouter, modifier, mettre en pause et supprimer plusieurs recherches.
+- Enregistrer les recherches localement sur l'appareil.
+- Ouvrir les résultats Vinted avec le mot-clé et le prix maximum transmis dans l'URL.
+- Afficher les mots exclus à vérifier manuellement sur Vinted.
 
-## Tester
-Servir ce dossier sur un hébergement HTTPS (ou en local via un serveur de développement), puis ouvrir l'URL dans Safari sur iPhone.
+## Mise à jour sur GitHub Pages
+Remplacer `index.html`, `app.js`, `styles.css` et ce `README.md` dans le dépôt, en conservant `manifest.webmanifest`, `sw.js` et le dossier `icons`.
 
-## Installer sur iPhone
-1. Ouvrir le site dans Safari.
-2. Appuyer sur Partager.
-3. Choisir « Sur l'écran d'accueil ».
-4. Lancer l'icône Vinted Hunter.
-
-Pour conserver les données, ne pas effacer les données du site. Une sauvegarde/export pourra être ajoutée dans une prochaine version.
-
-## Hébergement
-Déployer le contenu de ce dossier sur un hébergeur statique HTTPS (par exemple GitHub Pages, Netlify ou Cloudflare Pages). Aucun compte ni secret Vinted n'est requis.
+## Notifications
+Cette version ne collecte pas les annonces et n'envoie pas de notifications Vinted Hunter en arrière-plan. Pour recevoir des alertes maintenant, enregistrer chaque recherche dans l'application Vinted et autoriser ses notifications sur iOS. Toute surveillance indépendante nécessiterait une source de données autorisée par Vinted et un serveur d'envoi de notifications.
