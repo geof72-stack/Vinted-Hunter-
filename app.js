@@ -95,16 +95,22 @@ function leboncoinUrl(item) {
 }
 
 function vintedSearchTerms(value) {
-  // Convert literal plus signs and repeated whitespace into real word separators.
-  return String(value || "").replace(/\+/g, " ").replace(/\s+/g, " ").trim();
+  // Treat literal and already URL-encoded plus signs as spaces in both tabs.
+  return String(value || "")
+    .replace(/%2B/gi, " ")
+    .replace(/\+/g, " ")
+    .replace(/[\s\u00A0]+/g, " ")
+    .trim();
 }
 function vintedQueryUrl(terms, minPrice = 0, maxPrice = 0, brandIds = []) {
-  // Build search_text explicitly with encodeURIComponent: spaces become %20, never +.
+  // Encode spaces as %20 and defensively remove any plus signs from the final URL.
   const params = [`search_text=${encodeURIComponent(vintedSearchTerms(terms))}`, "order=newest_first"];
   if (Number.isFinite(Number(minPrice)) && Number(minPrice) > 0) params.push(`price_from=${encodeURIComponent(String(Number(minPrice)))}`);
   if (Number.isFinite(Number(maxPrice)) && Number(maxPrice) > 0) params.push(`price_to=${encodeURIComponent(String(Number(maxPrice)))}`);
   for (const id of brandIds) params.push(`brand_ids%5B%5D=${encodeURIComponent(String(id))}`);
-  return `https://www.vinted.fr/catalog?${params.join("&")}`;
+  return `https://www.vinted.fr/catalog?${params.join("&")}`
+    .replace(/\+/g, "%20")
+    .replace(/%2B/gi, "%20");
 }
 function vintedUrl(item) {
   const selectedIds = new Set();
