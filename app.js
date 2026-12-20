@@ -1,8 +1,13 @@
 const STORAGE_KEY = "vinted-hunter-searches-v1";
 const VERIFIED_BRANDS = [
+  { name: "Funko", id: "295656" },
   { name: "Funko Pop", id: "15436642" },
   { name: "Pokémon", id: "191646" }
 ];
+// Vinted : sélectionner Funko OU Funko Pop doit inclure les deux marques.
+const BRAND_GROUPS = {
+  funko: ["295656", "15436642"]
+};
 const starter = [{
   id: crypto.randomUUID(), keywords: "Funko Pop", brands: [], minPrice: 0,
   maxPrice: 30, excluded: ["endommagé", "sans boîte"], enabled: true
@@ -53,9 +58,15 @@ function vintedUrl(item) {
   const min = Number(item.minPrice), max = Number(item.maxPrice);
   if (Number.isFinite(min) && min > 0) url.searchParams.set("price_from", String(min));
   if (Number.isFinite(max) && max > 0) url.searchParams.set("price_to", String(max));
+  const selectedIds = new Set();
   (item.brands || []).forEach(brand => {
-    if (brand.id && /^\d+$/.test(String(brand.id))) url.searchParams.append("brand_ids[]", String(brand.id));
+    if (brand.id && /^\d+$/.test(String(brand.id))) {
+      const id = String(brand.id);
+      if (BRAND_GROUPS.funko.includes(id)) BRAND_GROUPS.funko.forEach(groupId => selectedIds.add(groupId));
+      else selectedIds.add(id);
+    }
   });
+  selectedIds.forEach(id => url.searchParams.append("brand_ids[]", id));
   return url.toString();
 }
 function render() {

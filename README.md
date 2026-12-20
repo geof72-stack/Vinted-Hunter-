@@ -16,3 +16,9 @@ Les anciennes marques enregistrées comme simples textes sont conservées. Si el
 
 ## Limites
 Les liens utilisent les paramètres de recherche du site Vinted, qui peuvent évoluer. Les mots exclus restent indicatifs et doivent être vérifiés sur Vinted. Cette PWA ne collecte pas les annonces et n'envoie pas de notifications autonomes.
+
+
+## Mise à jour Funko
+- La sélection de la marque Funko (ID 295656) ou Funko Pop (ID 15436642) transmet automatiquement les deux identifiants à Vinted.
+- Le mot-clé reste distinct du filtre de marque.
+- Les autres marques sélectionnées conservent leurs identifiants individuels.
