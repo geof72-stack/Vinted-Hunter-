@@ -51,8 +51,12 @@ function load() {
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(searches)); render(); }
 function normalizeSearchTerms(value) {
-  // Dans les champs de saisie, « + » est toujours traité comme un séparateur de mots.
-  return String(value || "").replace(/\+/g, " ").replace(/[\s\u00A0]+/g, " ").trim();
+  // Normalisation de l'espacement uniquement : ne jamais modifier la saisie en cours.
+  return String(value || "").replace(/[\s\u00A0]+/g, " ").trim();
+}
+function normalizeQueryTerms(value) {
+  // Au lancement de la recherche seulement, « + » devient un séparateur de mots.
+  return normalizeSearchTerms(String(value || "").replace(/\+/g, " "));
 }
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -69,7 +73,7 @@ function marketplaceKeywords(item) {
   // car ces plateformes n'utilisent pas les identifiants de marque Vinted.
   // Les marques doivent apparaître avant les mots-clés sur eBay et Leboncoin.
   const terms = [...(item.brands || []).map(brand => brand.name || ""), item.keywords || ""]
-    .map(normalizeSearchTerms).filter(Boolean);
+    .map(normalizeQueryTerms).filter(Boolean);
   const unique = [];
   for (const term of terms) {
     if (!unique.some(existing => existing.toLocaleLowerCase("fr") === term.toLocaleLowerCase("fr"))) unique.push(term);
@@ -100,8 +104,8 @@ function leboncoinUrl(item) {
 }
 
 function vintedSearchTerms(value) {
-  // Treat literal and already URL-encoded plus signs as spaces in both tabs.
-  return normalizeSearchTerms(String(value || "").replace(/%2B/gi, " "));
+  // Convertir les + uniquement au moment de construire la recherche Vinted.
+  return normalizeQueryTerms(String(value || "").replace(/%2B/gi, " "));
 }
 function vintedQueryUrl(terms, minPrice = 0, maxPrice = 0, brandIds = []) {
   // Encode spaces as %20 and defensively remove any plus signs from the final URL.
