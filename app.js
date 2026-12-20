@@ -16,6 +16,14 @@ let searches = load();
 const list = document.getElementById("searchList");
 const editor = document.getElementById("editor");
 const form = document.getElementById("searchForm");
+// Les boutons de fermeture doivent fermer explicitement le dialogue.
+// Le gestionnaire submit empêche le comportement natif du formulaire pour valider/enregistrer.
+document.getElementById("closeEditorBtn").addEventListener("click", () => editor.close());
+document.getElementById("cancelEditorBtn").addEventListener("click", () => editor.close());
+// Fermer aussi en touchant l'arrière-plan du dialogue.
+editor.addEventListener("click", event => {
+  if (event.target === editor) editor.close();
+});
 let selectedBrands = [];
 
 function normalizeBrand(brand) {

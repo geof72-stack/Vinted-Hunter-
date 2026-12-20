@@ -46,7 +46,7 @@
 
   <dialog id="editor">
     <form method="dialog" id="searchForm">
-      <div class="dialog-head"><h2 id="formTitle">Nouvelle recherche</h2><button class="icon-btn" value="cancel" aria-label="Fermer">✕</button></div>
+      <div class="dialog-head"><h2 id="formTitle">Nouvelle recherche</h2><button type="button" class="icon-btn" id="closeEditorBtn" aria-label="Fermer">✕</button></div>
       <input type="hidden" id="searchId">
       <label for="keywords">Mots-clés</label>
       <input id="keywords" required maxlength="100" placeholder="Ex. Figurine collector">
@@ -75,7 +75,7 @@
       <div class="actions">
         <button type="button" class="secondary" id="deleteBtn" hidden>Supprimer</button>
         <span class="spacer"></span>
-        <button value="cancel" class="secondary">Annuler</button>
+        <button type="button" class="secondary" id="cancelEditorBtn">Annuler</button>
         <button type="submit" class="primary">Enregistrer</button>
       </div>
     </form>
