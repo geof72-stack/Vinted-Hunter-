@@ -60,6 +60,22 @@ function priceLabel(item) {
   if (min > 0) return `≥ ${euro(min)} €`;
   return `≤ ${euro(max)} €`;
 }
+function ebayUrl(item) {
+  const url = new URL("https://www.ebay.fr/sch/i.html");
+  url.searchParams.set("_nkw", item.keywords || "");
+  url.searchParams.set("_sop", "10"); // Nouveautés en premier
+  const min = Number(item.minPrice), max = Number(item.maxPrice);
+  if (Number.isFinite(min) && min > 0) url.searchParams.set("_udlo", String(min));
+  if (Number.isFinite(max) && max > 0) url.searchParams.set("_udhi", String(max));
+  return url.toString();
+}
+function beebsUrl(item) {
+  // Beebs permet la recherche par mots-clés sur son site. Les filtres avancés
+  // (marque, prix et tri) restent à ajuster sur Beebs après ouverture.
+  const url = new URL("https://www.beebs.app/search");
+  url.searchParams.set("query", item.keywords || "");
+  return url.toString();
+}
 function vintedUrl(item) {
   const url = new URL("https://www.vinted.fr/catalog");
   url.searchParams.set("search_text", item.keywords);
@@ -94,8 +110,13 @@ function render() {
       <div class="card-top"><div class="card-main"><p class="card-title">${escapeHtml(item.keywords)}</p><span class="status ${item.enabled ? '' : 'off'}">${item.enabled ? '● ACTIVE' : '● EN PAUSE'}</span></div><div class="price">${priceLabel(item)}</div></div>
       ${brands.length ? `<div class="chips">${brands.map(b => `<span class="chip">Marque : ${escapeHtml(b.name)}${b.id ? '' : ' (ID à renseigner)'}</span>`).join('')}</div>` : ''}
       ${(item.excluded || []).length ? `<div class="chips">${item.excluded.map(word => `<span class="chip">− ${escapeHtml(word)}</span>`).join('')}</div>` : '<p class="muted no-exclusions">Aucun mot exclu</p>'}
-      <div class="card-actions"><a class="open-link ${item.enabled ? '' : 'disabled-link'}" href="${vintedUrl(item)}" target="_blank" rel="noopener">Voir les résultats Vinted ↗</a><button class="edit-btn" type="button" data-edit="${escapeHtml(item.id)}">Modifier</button></div>
-      <p class="card-hint">${unknown.length ? 'Certaines marques sans identifiant ne sont pas transmises à Vinted. Modifie la recherche pour ajouter leur ID.' : 'Mots-clés, marques sélectionnées et fourchette de prix transmis dans le lien Vinted. Vérifie les exclusions sur les résultats.'}</p>
+      <div class="card-actions platform-actions">
+        <a class="open-link vinted-link ${item.enabled ? '' : 'disabled-link'}" href="${vintedUrl(item)}" target="_blank" rel="noopener">Vinted ↗</a>
+        <a class="open-link ebay-link ${item.enabled ? '' : 'disabled-link'}" href="${ebayUrl(item)}" target="_blank" rel="noopener">eBay ↗</a>
+        <a class="open-link beebs-link ${item.enabled ? '' : 'disabled-link'}" href="${beebsUrl(item)}" target="_blank" rel="noopener">Beebs ↗</a>
+        <button class="edit-btn" type="button" data-edit="${escapeHtml(item.id)}">Modifier</button>
+      </div>
+      <p class="card-hint">${unknown.length ? 'Certaines marques sans identifiant ne sont pas transmises à Vinted. Modifie la recherche pour ajouter leur ID. ' : ''}Vinted : mots-clés, marques et prix. eBay : mots-clés, prix et nouveautés en premier. Beebs : mots-clés ; ajuste les filtres et le tri sur Beebs. Les mots exclus restent à vérifier manuellement.</p>
     </article>`;
   }).join("");
   list.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => edit(button.dataset.edit)));

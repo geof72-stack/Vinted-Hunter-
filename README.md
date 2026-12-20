@@ -26,3 +26,12 @@ Les liens utilisent les paramètres de recherche du site Vinted, qui peuvent év
 
 ## Tri des résultats Vinted
 Les liens de recherche ajoutent automatiquement `order=newest_first` pour afficher les annonces les plus récentes en premier.
+
+
+## Liens multi-plateformes
+Chaque recherche propose désormais des liens vers Vinted, eBay.fr et Beebs.
+- Vinted : mots-clés, marques, prix et tri par nouveautés.
+- eBay : mots-clés, prix minimum/maximum et tri « objets récemment mis en vente » (`_sop=10`).
+- Beebs : ouverture d'une recherche par mots-clés ; les filtres et le tri doivent être vérifiés/ajustés sur Beebs.
+
+Les plateformes appliquent leurs propres règles de recherche. Les exclusions et les identifiants de marque Vinted ne sont pas automatiquement transposés sur eBay ou Beebs.
