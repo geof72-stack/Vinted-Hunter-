@@ -124,6 +124,7 @@ function render() {
         <a class="open-link vinted-link ${item.enabled ? '' : 'disabled-link'}" href="${vintedUrl(item)}" target="_blank" rel="noopener">Vinted ↗</a>
         <a class="open-link ebay-link ${item.enabled ? '' : 'disabled-link'}" href="${ebayUrl(item)}" target="_blank" rel="noopener">eBay ↗</a>
         <a class="open-link beebs-link ${item.enabled ? '' : 'disabled-link'}" href="${beebsUrl(item)}" target="_blank" rel="noopener">Beebs ↗</a>
+        <a class="open-link leboncoin-link ${item.enabled ? '' : 'disabled-link'}" href="${leboncoinUrl(item)}" target="_blank" rel="noopener">Leboncoin ↗</a>
         <button class="edit-btn" type="button" data-edit="${escapeHtml(item.id)}">Modifier</button>
       </div>
       <p class="card-hint">${unknown.length ? 'Certaines marques sans identifiant ne sont pas transmises à Vinted. Modifie la recherche pour ajouter leur ID. ' : ''}Vinted : mots-clés, marques et prix. eBay : mots-clés, prix et nouveautés en premier. Beebs : mots-clés ; ajuste les filtres sur Beebs. Leboncoin : mots-clés et fourchette de prix ; vérifie le tri et les filtres sur le site. Les mots exclus restent à vérifier manuellement.</p>
