@@ -90,7 +90,9 @@ function leboncoinUrl(item) {
   if ((Number.isFinite(min) && min > 0) || (Number.isFinite(max) && max > 0)) {
     url.searchParams.set("price", `${min > 0 ? min : ""}-${max > 0 ? max : ""}`);
   }
-  return url.toString();
+  // Leboncoin n'interprète pas correctement les espaces encodés en « + » dans certains cas.
+  // Remplacer les + générés par URLSearchParams par %20 dans l'URL finale.
+  return url.toString().replace(/\+/g, "%20");
 }
 
 function vintedUrl(item) {
