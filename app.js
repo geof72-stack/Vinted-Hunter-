@@ -80,10 +80,9 @@ function leboncoinUrl(item) {
   return url.toString();
 }
 function beebsUrl(item) {
-  // Beebs permet la recherche par mots-clés sur son site. Les filtres avancés
-  // (marque, prix et tri) restent à ajuster sur Beebs après ouverture.
-  const url = new URL("https://www.beebs.app/search");
-  url.searchParams.set("query", item.keywords || "");
+  // Format de recherche confirmé depuis un lien Beebs copié par l'utilisateur.
+  const url = new URL("https://www.beebs.app/fr/search");
+  url.searchParams.set("searchText", item.keywords || "");
   return url.toString();
 }
 function vintedUrl(item) {
