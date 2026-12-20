@@ -41,6 +41,7 @@ function load() {
     if (!Array.isArray(saved)) return starter;
     return saved.map(item => ({
       ...item,
+      keywords: normalizeSearchTerms(item.keywords),
       brands: Array.isArray(item.brands) ? item.brands.map(normalizeBrand).filter(b => b && b.id !== "191646" && b.name.toLocaleLowerCase("fr") !== "pokémon" && b.name.toLocaleLowerCase("fr") !== "pokemon") : [],
       minPrice: Number(item.minPrice) || 0,
       excluded: Array.isArray(item.excluded) ? item.excluded : [],
@@ -49,6 +50,10 @@ function load() {
   } catch { return starter; }
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(searches)); render(); }
+function normalizeSearchTerms(value) {
+  // Dans les champs de saisie, « + » est toujours traité comme un séparateur de mots.
+  return String(value || "").replace(/\+/g, " ").replace(/[\s\u00A0]+/g, " ").trim();
+}
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
@@ -64,7 +69,7 @@ function marketplaceKeywords(item) {
   // car ces plateformes n'utilisent pas les identifiants de marque Vinted.
   // Les marques doivent apparaître avant les mots-clés sur eBay et Leboncoin.
   const terms = [...(item.brands || []).map(brand => brand.name || ""), item.keywords || ""]
-    .map(value => String(value).trim()).filter(Boolean);
+    .map(normalizeSearchTerms).filter(Boolean);
   const unique = [];
   for (const term of terms) {
     if (!unique.some(existing => existing.toLocaleLowerCase("fr") === term.toLocaleLowerCase("fr"))) unique.push(term);
@@ -96,11 +101,7 @@ function leboncoinUrl(item) {
 
 function vintedSearchTerms(value) {
   // Treat literal and already URL-encoded plus signs as spaces in both tabs.
-  return String(value || "")
-    .replace(/%2B/gi, " ")
-    .replace(/\+/g, " ")
-    .replace(/[\s\u00A0]+/g, " ")
-    .trim();
+  return normalizeSearchTerms(String(value || "").replace(/%2B/gi, " "));
 }
 function vintedQueryUrl(terms, minPrice = 0, maxPrice = 0, brandIds = []) {
   // Encode spaces as %20 and defensively remove any plus signs from the final URL.
@@ -185,6 +186,18 @@ document.querySelectorAll("#brandOptions input[type=checkbox]").forEach(box => b
   if (!box.checked) selectedBrands = selectedBrands.filter(b => b.id !== brand.id);
   renderBrandSelection();
 }));
+const searchKeywordsInput = document.getElementById("keywords");
+searchKeywordsInput.addEventListener("input", () => {
+  const start = searchKeywordsInput.selectionStart;
+  const before = searchKeywordsInput.value.slice(0, start);
+  const normalizedBefore = normalizeSearchTerms(before);
+  const normalized = normalizeSearchTerms(searchKeywordsInput.value);
+  if (normalized !== searchKeywordsInput.value) {
+    searchKeywordsInput.value = normalized;
+    const pos = Math.min(normalized.length, normalizedBefore.length);
+    searchKeywordsInput.setSelectionRange(pos, pos);
+  }
+});
 form.addEventListener("submit", event => {
   event.preventDefault();
   const id = document.getElementById("searchId").value;
@@ -192,7 +205,7 @@ form.addEventListener("submit", event => {
   const maxPrice = Number(document.getElementById("maxPrice").value);
   if (maxPrice > 0 && minPrice > maxPrice) { alert("Le prix minimum ne peut pas dépasser le prix maximum."); return; }
   const item = {
-    id: id || crypto.randomUUID(), keywords: document.getElementById("keywords").value.trim(),
+    id: id || crypto.randomUUID(), keywords: normalizeSearchTerms(document.getElementById("keywords").value),
     brands: selectedBrands.filter(b => b.id !== "191646" && b.name.toLocaleLowerCase("fr") !== "pokémon" && b.name.toLocaleLowerCase("fr") !== "pokemon").map(b => ({name:b.name, id:b.id})), minPrice, maxPrice,
     excluded: document.getElementById("excluded").value.split(",").map(word => word.trim()).filter(Boolean),
     enabled: document.getElementById("enabled").checked
@@ -235,7 +248,11 @@ function updateQuoteLinks() {
   document.getElementById("quoteLbc").href = l.toString().replace(/\+/g, "%20");
   ["quoteVinted","quoteEbay","quoteLbc"].forEach(id => { document.getElementById(id).style.opacity = q ? "1" : ".45"; });
 }
-quoteQuery.addEventListener("input", updateQuoteLinks);
+quoteQuery.addEventListener("input", () => {
+  const normalized = normalizeSearchTerms(quoteQuery.value);
+  if (normalized !== quoteQuery.value) quoteQuery.value = normalized;
+  updateQuoteLinks();
+});
 document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.addEventListener('change', updateQuoteLinks));
 updateQuoteLinks();
 function clearQuotePhoto() {
