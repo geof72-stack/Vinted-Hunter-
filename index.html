@@ -6,21 +6,20 @@
   <meta name="theme-color" content="#111827">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Vinted Hunter">
+  <meta name="apple-mobile-web-app-title" content="CotePop">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
-  <title>Vinted Hunter</title>
+  <title>CotePop</title>
 </head>
 <body>
   <main class="app">
     <header class="top">
       <div>
         <p class="eyebrow">COLLECTOR RADAR</p>
-        <h1>Vinted Hunter</h1>
         <p class="sub">Toutes tes recherches de collection au même endroit.</p>
       </div>
-      <div class="logo" aria-hidden="true">VH</div>
+      <img class="brand-logo" src="icons/cotepop-brand.png" alt="Logo CotePop">
     </header>
 
     <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button></nav>
@@ -31,17 +30,13 @@
     </section>
 
     <section class="section-head">
-      <div><h2>Mes recherches</h2><p class="muted">Ajoute autant de recherches que tu veux, puis ouvre leurs résultats sur Vinted.</p></div>
+      <div><h2>Mes recherches</h2><p class="muted">Ajoute autant de recherches que tu veux, puis ouvre leurs résultats sur Vinted, eBay et Leboncoin.</p></div>
       <button class="primary" id="addBtn" type="button">＋ Ajouter</button>
     </section>
 
     <section id="searchList" class="search-list" aria-live="polite"></section>
 
-    <section class="notice">
-      <div class="notice-title"><span class="notice-icon">🔔</span><strong>Recevoir les alertes dès maintenant</strong></div>
-      <p>Pour chaque recherche, ouvre Vinted et enregistre aussi la recherche dans ton compte. Active les notifications Vinted dans les réglages de ton iPhone : Vinted pourra alors t'avertir des nouvelles annonces selon ses propres alertes.</p>
-      <p class="small-note">Vinted Hunter ne surveille pas encore les annonces en arrière-plan et n'envoie pas ses propres notifications. Cela nécessiterait un service serveur et une source de données autorisée par Vinted.</p>
-    </section>
+
 
     </section>
     <section id="quotesPanel" hidden>
@@ -81,7 +76,7 @@
         <button type="button" class="secondary" id="clearQuotes">Effacer les relevés</button>
       </div>
     </section>
-    <footer>Vinted Hunter · Tes recherches et relevés restent enregistrés sur cet appareil.</footer>
+    <footer>CotePop · Tes recherches et relevés restent enregistrés sur cet appareil.</footer>
   </main>
 
   <dialog id="editor">
@@ -96,7 +91,7 @@
         <label class="brand-option"><input type="checkbox" value="15436642" data-brand-name="Funko Pop"> <span>Funko Pop</span></label>
         <label class="brand-option"><input type="checkbox" value="191646" data-brand-name="Pokémon"> <span>Pokémon</span></label>
       </div>
-      <p class="field-help">Si tu sélectionnes Funko OU Funko Pop, Vinted Hunter transmet automatiquement les deux identifiants (295656 et 15436642). Pour une autre marque, ajoute son identifiant exact depuis son URL Vinted /brand/ID-nom.</p>
+      <p class="field-help">Si tu sélectionnes Funko OU Funko Pop, CotePop transmet automatiquement les deux identifiants (295656 et 15436642). Pour une autre marque, ajoute son identifiant exact depuis son URL Vinted /brand/ID-nom.</p>
       <div class="custom-brand">
         <label for="customBrandName">Ajouter une autre marque</label>
         <input id="customBrandName" maxlength="80" placeholder="Nom exact de la marque">

@@ -1,4 +1,4 @@
-# Vinted Hunter — marques Vinted vérifiées
+# CotePop — recherches multi-plateformes et cotes
 
 Cette mise à jour conserve les recherches déjà enregistrées dans le navigateur (même clé localStorage).
 
@@ -29,14 +29,14 @@ Les liens de recherche ajoutent automatiquement `order=newest_first` pour affich
 
 
 ## Liens multi-plateformes
-Chaque recherche propose désormais des liens vers Vinted, eBay.fr et Beebs.
+Chaque recherche propose désormais des liens vers Vinted, eBay.fr et Leboncoin.
 - Vinted : mots-clés, marques, prix et tri par nouveautés.
 - eBay : mots-clés, prix minimum/maximum et tri « objets récemment mis en vente » (`_sop=10`).
-- Beebs : ouverture d'une recherche par mots-clés ; les filtres et le tri doivent être vérifiés/ajustés sur Beebs.
+- Leboncoin : recherche avec mots-clés et fourchette de prix lorsque renseignée.
 
-Les plateformes appliquent leurs propres règles de recherche. Les exclusions et les identifiants de marque Vinted ne sont pas automatiquement transposés sur eBay ou Beebs.
+Les plateformes appliquent leurs propres règles de recherche. Les exclusions et les identifiants de marque Vinted ne sont pas automatiquement transposés sur eBay ou Leboncoin.
 
 
 ## Recherche multi-plateformes
 
-Chaque recherche propose désormais des liens vers Vinted, eBay, Beebs et Leboncoin. Le lien Leboncoin transmet les mots-clés et, lorsqu’ils sont renseignés, les prix minimum et maximum. Le tri et certains filtres restent à vérifier sur Leboncoin après ouverture.
+Chaque recherche propose des liens vers Vinted, eBay et Leboncoin. Le lien Leboncoin transmet les mots-clés et, lorsqu’ils sont renseignés, les prix minimum et maximum. Le tri et certains filtres restent à vérifier sur Leboncoin après ouverture.

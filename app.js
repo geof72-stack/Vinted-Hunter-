@@ -124,7 +124,6 @@ function render() {
   }
   list.innerHTML = searches.map(item => {
     const brands = item.brands || [];
-    const unknown = brands.filter(b => !b.id);
     return `<article class="search-card">
       <div class="card-top"><div class="card-main"><p class="card-title">${escapeHtml(item.keywords)}</p><span class="status ${item.enabled ? '' : 'off'}">${item.enabled ? '● ACTIVE' : '● EN PAUSE'}</span></div><div class="price">${priceLabel(item)}</div></div>
       ${brands.length ? `<div class="chips">${brands.map(b => `<span class="chip">Marque : ${escapeHtml(b.name)}${b.id ? '' : ' (ID à renseigner)'}</span>`).join('')}</div>` : ''}
@@ -135,7 +134,7 @@ function render() {
         <a class="open-link leboncoin-link ${item.enabled ? '' : 'disabled-link'}" href="${leboncoinUrl(item)}" target="_blank" rel="noopener">Leboncoin ↗</a>
         <button class="edit-btn" type="button" data-edit="${escapeHtml(item.id)}">Modifier</button>
       </div>
-      <p class="card-hint">${unknown.length ? 'Certaines marques sans identifiant ne sont pas transmises à Vinted. Modifie la recherche pour ajouter leur ID. ' : ''}Vinted : mots-clés, marques et prix. eBay et Leboncoin : mots-clés + marques et fourchette de prix ; eBay affiche les nouveautés en premier ; vérifie le tri et les filtres sur le site. Les mots exclus restent à vérifier manuellement.</p>
+
     </article>`;
   }).join("");
   list.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => edit(button.dataset.edit)));
