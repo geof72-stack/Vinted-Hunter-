@@ -95,17 +95,18 @@ function leboncoinUrl(item) {
 }
 
 function vintedSearchTerms(value) {
-  // Vinted interprète parfois le caractère + comme un caractère littéral.
-  // Le convertir en espace avant l'encodage garantit des mots séparés.
+  // Convert literal plus signs and repeated whitespace into real word separators.
   return String(value || "").replace(/\+/g, " ").replace(/\s+/g, " ").trim();
 }
+function vintedQueryUrl(terms, minPrice = 0, maxPrice = 0, brandIds = []) {
+  // Build search_text explicitly with encodeURIComponent: spaces become %20, never +.
+  const params = [`search_text=${encodeURIComponent(vintedSearchTerms(terms))}`, "order=newest_first"];
+  if (Number.isFinite(Number(minPrice)) && Number(minPrice) > 0) params.push(`price_from=${encodeURIComponent(String(Number(minPrice)))}`);
+  if (Number.isFinite(Number(maxPrice)) && Number(maxPrice) > 0) params.push(`price_to=${encodeURIComponent(String(Number(maxPrice)))}`);
+  for (const id of brandIds) params.push(`brand_ids%5B%5D=${encodeURIComponent(String(id))}`);
+  return `https://www.vinted.fr/catalog?${params.join("&")}`;
+}
 function vintedUrl(item) {
-  const url = new URL("https://www.vinted.fr/catalog");
-  url.searchParams.set("search_text", vintedSearchTerms(item.keywords));
-  url.searchParams.set("order", "newest_first");
-  const min = Number(item.minPrice), max = Number(item.maxPrice);
-  if (Number.isFinite(min) && min > 0) url.searchParams.set("price_from", String(min));
-  if (Number.isFinite(max) && max > 0) url.searchParams.set("price_to", String(max));
   const selectedIds = new Set();
   (item.brands || []).forEach(brand => {
     if (brand.id && /^\d+$/.test(String(brand.id))) {
@@ -114,8 +115,7 @@ function vintedUrl(item) {
       else selectedIds.add(id);
     }
   });
-  selectedIds.forEach(id => url.searchParams.append("brand_ids[]", id));
-  return url.toString().replace(/\+/g, "%20");
+  return vintedQueryUrl(item.keywords, Number(item.minPrice), Number(item.maxPrice), [...selectedIds]);
 }
 function render() {
   const active = searches.filter(item => item.enabled);
@@ -221,10 +221,10 @@ function quoteSearchText() {
 }
 function updateQuoteLinks() {
   const q = quoteSearchText();
-  const v = new URL("https://www.vinted.fr/catalog"); v.searchParams.set("search_text", q); v.searchParams.set("order", "newest_first");
+  const vintedHref = vintedQueryUrl(q);
   const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", q); e.searchParams.set("_sop", "10");
   const l = new URL("https://www.leboncoin.fr/recherche"); l.searchParams.set("text", q);
-  document.getElementById("quoteVinted").href = v.toString().replace(/\+/g, "%20");
+  document.getElementById("quoteVinted").href = vintedHref;
   document.getElementById("quoteEbay").href = e.toString();
   document.getElementById("quoteLbc").href = l.toString().replace(/\+/g, "%20");
   ["quoteVinted","quoteEbay","quoteLbc"].forEach(id => { document.getElementById(id).style.opacity = q ? "1" : ".45"; });
