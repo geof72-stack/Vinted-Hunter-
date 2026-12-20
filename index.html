@@ -51,10 +51,7 @@
         <div id="quoteBrandOptions" class="brand-options">
           <label class="brand-option"><input type="checkbox" value="Funko"> <span>Funko</span></label>
           <label class="brand-option"><input type="checkbox" value="Funko Pop"> <span>Funko Pop</span></label>
-          <label class="brand-option"><input type="checkbox" value="Pokémon"> <span>Pokémon</span></label>
         </div>
-        <label for="quoteCustomBrands">Autres marques (séparées par des virgules)</label>
-        <input id="quoteCustomBrands" maxlength="140" placeholder="Ex. Bandai, Hasbro">
         <label for="quoteQuery">Mots-clés, modèle ou référence</label>
         <input id="quoteQuery" maxlength="140" placeholder="Ex. Zoro 3500">
         <div class="quote-platforms">
@@ -89,17 +86,8 @@
       <div id="brandOptions" class="brand-options">
         <label class="brand-option"><input type="checkbox" value="295656" data-brand-name="Funko"> <span>Funko</span></label>
         <label class="brand-option"><input type="checkbox" value="15436642" data-brand-name="Funko Pop"> <span>Funko Pop</span></label>
-        <label class="brand-option"><input type="checkbox" value="191646" data-brand-name="Pokémon"> <span>Pokémon</span></label>
       </div>
-      <p class="field-help">Si tu sélectionnes Funko OU Funko Pop, CotePop transmet automatiquement les deux identifiants (295656 et 15436642). Pour une autre marque, ajoute son identifiant exact depuis son URL Vinted /brand/ID-nom.</p>
-      <div class="custom-brand">
-        <label for="customBrandName">Ajouter une autre marque</label>
-        <input id="customBrandName" maxlength="80" placeholder="Nom exact de la marque">
-        <label for="customBrandId">Identifiant Vinted (ID dans l'URL de la marque)</label>
-        <input id="customBrandId" inputmode="numeric" pattern="[0-9]+" placeholder="Ex. 15436642">
-        <button type="button" class="secondary add-brand-btn" id="addBrandBtn">Ajouter cette marque</button>
-      </div>
-      <div id="customBrandList" class="chips" aria-live="polite"></div>
+      <p class="field-help">Si tu sélectionnes Funko ou Funko Pop, CotePop transmet automatiquement les deux identifiants (295656 et 15436642).</p>
       <div class="price-grid">
         <div><label for="minPrice">Prix minimum (€)</label><input id="minPrice" type="number" min="0" step="0.01" value="0" inputmode="decimal"></div>
         <div><label for="maxPrice">Prix maximum (€)</label><input id="maxPrice" type="number" min="0" step="0.01" required value="30" inputmode="decimal"></div>

@@ -1,8 +1,7 @@
 const STORAGE_KEY = "vinted-hunter-searches-v1";
 const VERIFIED_BRANDS = [
   { name: "Funko", id: "295656" },
-  { name: "Funko Pop", id: "15436642" },
-  { name: "Pokémon", id: "191646" }
+  { name: "Funko Pop", id: "15436642" }
 ];
 // Vinted : sélectionner Funko OU Funko Pop doit inclure les deux marques.
 const BRAND_GROUPS = {
@@ -42,7 +41,7 @@ function load() {
     if (!Array.isArray(saved)) return starter;
     return saved.map(item => ({
       ...item,
-      brands: Array.isArray(item.brands) ? item.brands.map(normalizeBrand).filter(Boolean) : [],
+      brands: Array.isArray(item.brands) ? item.brands.map(normalizeBrand).filter(b => b && b.id !== "191646" && b.name.toLocaleLowerCase("fr") !== "pokémon" && b.name.toLocaleLowerCase("fr") !== "pokemon") : [],
       minPrice: Number(item.minPrice) || 0,
       excluded: Array.isArray(item.excluded) ? item.excluded : [],
       enabled: item.enabled !== false
@@ -143,15 +142,8 @@ function renderBrandSelection() {
   document.querySelectorAll("#brandOptions input[type=checkbox]").forEach(box => {
     box.checked = selectedBrands.some(b => b.id === box.value);
   });
-  const custom = selectedBrands.filter(b => !VERIFIED_BRANDS.some(v => v.id === b.id));
-  document.getElementById("customBrandList").innerHTML = custom.map((b, i) => `<span class="chip custom-chip">${escapeHtml(b.name)} · ID ${escapeHtml(b.id || 'manquant')} <button type="button" data-remove-brand="${i}" aria-label="Retirer ${escapeHtml(b.name)}">×</button></span>`).join("");
-  document.querySelectorAll("[data-remove-brand]").forEach(btn => btn.addEventListener("click", () => {
-    const customs = selectedBrands.filter(b => !VERIFIED_BRANDS.some(v => v.id === b.id));
-    const remove = customs[Number(btn.dataset.removeBrand)];
-    selectedBrands = selectedBrands.filter(b => b !== remove);
-    renderBrandSelection();
-  }));
 }
+
 function edit(id) {
   const item = searches.find(search => search.id === id); if (!item) return;
   document.getElementById("formTitle").textContent = "Modifier la recherche";
@@ -159,8 +151,6 @@ function edit(id) {
   document.getElementById("keywords").value = item.keywords;
   selectedBrands = (item.brands || []).map(normalizeBrand).filter(Boolean);
   renderBrandSelection();
-  document.getElementById("customBrandName").value = "";
-  document.getElementById("customBrandId").value = "";
   document.getElementById("minPrice").value = item.minPrice || 0;
   document.getElementById("maxPrice").value = item.maxPrice;
   document.getElementById("excluded").value = (item.excluded || []).join(", ");
@@ -184,16 +174,6 @@ document.querySelectorAll("#brandOptions input[type=checkbox]").forEach(box => b
   if (!box.checked) selectedBrands = selectedBrands.filter(b => b.id !== brand.id);
   renderBrandSelection();
 }));
-document.getElementById("addBrandBtn").addEventListener("click", () => {
-  const name = document.getElementById("customBrandName").value.trim();
-  const id = document.getElementById("customBrandId").value.trim();
-  if (!name || !/^\d+$/.test(id)) { alert("Indique le nom de la marque et son identifiant numérique Vinted."); return; }
-  if (selectedBrands.some(b => b.id === id)) { alert("Cette marque est déjà sélectionnée."); return; }
-  selectedBrands.push({name, id});
-  document.getElementById("customBrandName").value = "";
-  document.getElementById("customBrandId").value = "";
-  renderBrandSelection();
-});
 form.addEventListener("submit", event => {
   event.preventDefault();
   const id = document.getElementById("searchId").value;
@@ -202,7 +182,7 @@ form.addEventListener("submit", event => {
   if (maxPrice > 0 && minPrice > maxPrice) { alert("Le prix minimum ne peut pas dépasser le prix maximum."); return; }
   const item = {
     id: id || crypto.randomUUID(), keywords: document.getElementById("keywords").value.trim(),
-    brands: selectedBrands.map(b => ({name:b.name, id:b.id})), minPrice, maxPrice,
+    brands: selectedBrands.filter(b => b.id !== "191646" && b.name.toLocaleLowerCase("fr") !== "pokémon" && b.name.toLocaleLowerCase("fr") !== "pokemon").map(b => ({name:b.name, id:b.id})), minPrice, maxPrice,
     excluded: document.getElementById("excluded").value.split(",").map(word => word.trim()).filter(Boolean),
     enabled: document.getElementById("enabled").checked
   };
@@ -230,9 +210,7 @@ try { quoteObservations = JSON.parse(localStorage.getItem(QUOTE_KEY) || "[]"); i
 const quoteQuery = document.getElementById("quoteQuery");
 function quoteSearchText() {
   const selected = [...document.querySelectorAll('#quoteBrandOptions input:checked')].map(input => input.value);
-  const custom = document.getElementById('quoteCustomBrands').value.split(',').map(x => x.trim()).filter(Boolean);
-  const brands = [...new Set([...selected, ...custom])];
-  return [...brands, quoteQuery.value.trim()].filter(Boolean).join(' ');
+  return [...new Set(selected), quoteQuery.value.trim()].filter(Boolean).join(' ');
 }
 function updateQuoteLinks() {
   const q = quoteSearchText();
@@ -245,7 +223,6 @@ function updateQuoteLinks() {
   ["quoteVinted","quoteEbay","quoteLbc"].forEach(id => { document.getElementById(id).style.opacity = q ? "1" : ".45"; });
 }
 quoteQuery.addEventListener("input", updateQuoteLinks);
-document.getElementById("quoteCustomBrands").addEventListener("input", updateQuoteLinks);
 document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.addEventListener('change', updateQuoteLinks));
 updateQuoteLinks();
 function clearQuotePhoto() {
@@ -254,7 +231,7 @@ function clearQuotePhoto() {
 }
 document.getElementById('clearQuotePhoto').addEventListener('click', clearQuotePhoto);
 document.getElementById('clearQuoteSearch').addEventListener('click', () => {
-  clearQuotePhoto(); quoteQuery.value = ''; document.getElementById('quoteCustomBrands').value = '';
+  clearQuotePhoto(); quoteQuery.value = '';
   document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.checked = false);
   updateQuoteLinks();
 });
