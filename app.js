@@ -110,7 +110,7 @@ function vintedUrl(item) {
     }
   });
   selectedIds.forEach(id => url.searchParams.append("brand_ids[]", id));
-  return url.toString();
+  return url.toString().replace(/\+/g, "%20");
 }
 function render() {
   const active = searches.filter(item => item.enabled);
@@ -208,6 +208,8 @@ const QUOTE_KEY = "vinted-hunter-price-observations-v1";
 let quoteObservations = [];
 try { quoteObservations = JSON.parse(localStorage.getItem(QUOTE_KEY) || "[]"); if (!Array.isArray(quoteObservations)) quoteObservations = []; } catch { quoteObservations = []; }
 const quoteQuery = document.getElementById("quoteQuery");
+document.getElementById('takeQuotePhoto').addEventListener('click', () => document.getElementById('quotePhotoCamera').click());
+document.getElementById('chooseQuotePhoto').addEventListener('click', () => document.getElementById('quotePhotoLibrary').click());
 function quoteSearchText() {
   const selected = [...document.querySelectorAll('#quoteBrandOptions input:checked')].map(input => input.value);
   return [...new Set(selected), quoteQuery.value.trim()].filter(Boolean).join(' ');
@@ -217,7 +219,7 @@ function updateQuoteLinks() {
   const v = new URL("https://www.vinted.fr/catalog"); v.searchParams.set("search_text", q); v.searchParams.set("order", "newest_first");
   const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", q); e.searchParams.set("_sop", "10");
   const l = new URL("https://www.leboncoin.fr/recherche"); l.searchParams.set("text", q);
-  document.getElementById("quoteVinted").href = v.toString();
+  document.getElementById("quoteVinted").href = v.toString().replace(/\+/g, "%20");
   document.getElementById("quoteEbay").href = e.toString();
   document.getElementById("quoteLbc").href = l.toString().replace(/\+/g, "%20");
   ["quoteVinted","quoteEbay","quoteLbc"].forEach(id => { document.getElementById(id).style.opacity = q ? "1" : ".45"; });
@@ -226,8 +228,8 @@ quoteQuery.addEventListener("input", updateQuoteLinks);
 document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.addEventListener('change', updateQuoteLinks));
 updateQuoteLinks();
 function clearQuotePhoto() {
-  const input = document.getElementById('quotePhoto'); const preview = document.getElementById('quotePreview');
-  input.value = ''; preview.removeAttribute('src'); preview.hidden = true;
+  const cameraInput = document.getElementById('quotePhotoCamera'); const libraryInput = document.getElementById('quotePhotoLibrary'); const preview = document.getElementById('quotePreview');
+  cameraInput.value = ''; libraryInput.value = ''; preview.removeAttribute('src'); preview.hidden = true;
 }
 document.getElementById('clearQuotePhoto').addEventListener('click', clearQuotePhoto);
 document.getElementById('clearQuoteSearch').addEventListener('click', () => {
@@ -235,12 +237,14 @@ document.getElementById('clearQuoteSearch').addEventListener('click', () => {
   document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.checked = false);
   updateQuoteLinks();
 });
-document.getElementById("quotePhoto").addEventListener("change", event => {
+function handleQuotePhotoChange(event) {
   const file = event.target.files && event.target.files[0]; const preview = document.getElementById("quotePreview");
   if (!file) { preview.hidden = true; preview.removeAttribute("src"); return; }
   if (!file.type.startsWith("image/")) { alert("Choisis une image."); event.target.value = ""; return; }
   const reader = new FileReader(); reader.onload = () => { preview.src = reader.result; preview.hidden = false; }; reader.readAsDataURL(file);
-});
+}
+document.getElementById('quotePhotoCamera').addEventListener('change', handleQuotePhotoChange);
+document.getElementById('quotePhotoLibrary').addEventListener('change', handleQuotePhotoChange);
 function euroQuote(n) { return Number(n).toLocaleString("fr-FR", {style:"currency",currency:"EUR"}); }
 function renderQuoteObservations() {
   const groups = ["Vinted","eBay en cours","eBay vendues","Leboncoin"];

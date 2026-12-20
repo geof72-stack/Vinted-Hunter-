@@ -18,3 +18,9 @@
 
 /* Identité visuelle CotePop */
 .brand-logo{display:block;width:170px;max-width:42vw;height:auto;object-fit:contain;filter:drop-shadow(0 0 12px rgba(139,92,246,.28))}
+
+/* Sélection de photo : appareil photo ou photothèque iPhone */
+.quote-photo-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 12px}
+.quote-photo-actions .secondary{flex:1 1 145px;min-height:44px}
+.quote-photo-actions .remove-photo{flex:0 0 42px}
+.visually-hidden-file{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
