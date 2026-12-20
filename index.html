@@ -48,11 +48,20 @@
       <div class="section-head"><div><h2>Estimer une cote</h2><p class="muted">Recherche un objet sur les trois plateformes et compare les prix relevés.</p></div></div>
       <div class="quote-card">
         <label for="quotePhoto">Importer une photo</label>
-        <input id="quotePhoto" type="file" accept="image/*" capture="environment">
+        <div class="quote-file-row"><input id="quotePhoto" type="file" accept="image/*" capture="environment"><button type="button" class="remove-photo" id="clearQuotePhoto" aria-label="Supprimer la photo" title="Supprimer la photo">×</button></div>
         <img id="quotePreview" alt="Aperçu de la photo" hidden>
+        <button type="button" class="secondary quote-clear-all" id="clearQuoteSearch">Effacer la photo, les marques et les mots-clés</button>
         <p class="field-help">La photo reste sur cet appareil. Sans service externe, l’application ne peut pas identifier automatiquement l’objet ni envoyer l’image aux plateformes. Saisis son nom ou sa référence ci-dessous pour lancer les recherches.</p>
-        <label for="quoteQuery">Marque, modèle ou référence</label>
-        <input id="quoteQuery" maxlength="140" placeholder="Ex. Funko Pop Zoro 3500">
+        <label>Marques</label>
+        <div id="quoteBrandOptions" class="brand-options">
+          <label class="brand-option"><input type="checkbox" value="Funko"> <span>Funko</span></label>
+          <label class="brand-option"><input type="checkbox" value="Funko Pop"> <span>Funko Pop</span></label>
+          <label class="brand-option"><input type="checkbox" value="Pokémon"> <span>Pokémon</span></label>
+        </div>
+        <label for="quoteCustomBrands">Autres marques (séparées par des virgules)</label>
+        <input id="quoteCustomBrands" maxlength="140" placeholder="Ex. Bandai, Hasbro">
+        <label for="quoteQuery">Mots-clés, modèle ou référence</label>
+        <input id="quoteQuery" maxlength="140" placeholder="Ex. Zoro 3500">
         <div class="quote-platforms">
           <a id="quoteVinted" class="open-link vinted-link" target="_blank" rel="noopener">Vinted ↗</a>
           <a id="quoteEbay" class="open-link ebay-link" target="_blank" rel="noopener">eBay ↗</a>

@@ -229,8 +229,14 @@ const QUOTE_KEY = "vinted-hunter-price-observations-v1";
 let quoteObservations = [];
 try { quoteObservations = JSON.parse(localStorage.getItem(QUOTE_KEY) || "[]"); if (!Array.isArray(quoteObservations)) quoteObservations = []; } catch { quoteObservations = []; }
 const quoteQuery = document.getElementById("quoteQuery");
+function quoteSearchText() {
+  const selected = [...document.querySelectorAll('#quoteBrandOptions input:checked')].map(input => input.value);
+  const custom = document.getElementById('quoteCustomBrands').value.split(',').map(x => x.trim()).filter(Boolean);
+  const brands = [...new Set([...selected, ...custom])];
+  return [...brands, quoteQuery.value.trim()].filter(Boolean).join(' ');
+}
 function updateQuoteLinks() {
-  const q = quoteQuery.value.trim();
+  const q = quoteSearchText();
   const v = new URL("https://www.vinted.fr/catalog"); v.searchParams.set("search_text", q); v.searchParams.set("order", "newest_first");
   const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", q); e.searchParams.set("_sop", "10");
   const l = new URL("https://www.leboncoin.fr/recherche"); l.searchParams.set("text", q);
@@ -239,7 +245,20 @@ function updateQuoteLinks() {
   document.getElementById("quoteLbc").href = l.toString().replace(/\+/g, "%20");
   ["quoteVinted","quoteEbay","quoteLbc"].forEach(id => { document.getElementById(id).style.opacity = q ? "1" : ".45"; });
 }
-quoteQuery.addEventListener("input", updateQuoteLinks); updateQuoteLinks();
+quoteQuery.addEventListener("input", updateQuoteLinks);
+document.getElementById("quoteCustomBrands").addEventListener("input", updateQuoteLinks);
+document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.addEventListener('change', updateQuoteLinks));
+updateQuoteLinks();
+function clearQuotePhoto() {
+  const input = document.getElementById('quotePhoto'); const preview = document.getElementById('quotePreview');
+  input.value = ''; preview.removeAttribute('src'); preview.hidden = true;
+}
+document.getElementById('clearQuotePhoto').addEventListener('click', clearQuotePhoto);
+document.getElementById('clearQuoteSearch').addEventListener('click', () => {
+  clearQuotePhoto(); quoteQuery.value = ''; document.getElementById('quoteCustomBrands').value = '';
+  document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.checked = false);
+  updateQuoteLinks();
+});
 document.getElementById("quotePhoto").addEventListener("change", event => {
   const file = event.target.files && event.target.files[0]; const preview = document.getElementById("quotePreview");
   if (!file) { preview.hidden = true; preview.removeAttribute("src"); return; }
