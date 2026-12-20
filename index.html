@@ -23,6 +23,8 @@
       <div class="logo" aria-hidden="true">VH</div>
     </header>
 
+    <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button></nav>
+    <section id="searchesView">
     <section class="summary" aria-label="Résumé">
       <div><span class="muted">Recherches actives</span><strong id="activeCount">1</strong></div>
       <div><span class="muted">Budget maximum</span><strong id="maxBudget">30 €</strong></div>
@@ -41,6 +43,26 @@
       <p class="small-note">Vinted Hunter ne surveille pas encore les annonces en arrière-plan et n'envoie pas ses propres notifications. Cela nécessiterait un service serveur et une source de données autorisée par Vinted.</p>
     </section>
 
+    </section>
+    <section id="quotesView" hidden>
+      <div class="section-head"><div><h2>Estimer une cote</h2><p class="muted">Compare les annonces et les ventes pour estimer la valeur d’un objet.</p></div></div>
+      <section class="quote-panel">
+        <label for="quoteBrand">Marque</label><input id="quoteBrand" placeholder="Ex. Funko">
+        <label for="quoteKeywords">Modèle / mots-clés</label><input id="quoteKeywords" placeholder="Ex. Zoro 3500">
+        <button type="button" class="primary full" id="quoteSearchBtn">Rechercher sur les plateformes</button>
+        <div class="quote-links" id="quoteLinks"></div>
+      </section>
+      <section class="quote-panel">
+        <h3>Prix relevés (€)</h3><p class="muted">Après avoir consulté les résultats, colle les prix séparés par des virgules. Les moyennes seront calculées à partir des prix saisis.</p>
+        <div class="quote-source"><h4>Vinted – annonces en cours</h4><input id="pricesVinted" inputmode="decimal" placeholder="Ex. 25, 29.90, 32"></div>
+        <div class="quote-source"><h4>eBay – annonces en cours</h4><input id="pricesEbayActive" inputmode="decimal" placeholder="Ex. 24, 30, 35"></div>
+        <div class="quote-source"><h4>eBay – ventes réussies</h4><input id="pricesEbaySold" inputmode="decimal" placeholder="Ex. 20, 26, 28"></div>
+        <div class="quote-source"><h4>Leboncoin – annonces en cours</h4><input id="pricesLbc" inputmode="decimal" placeholder="Ex. 22, 27, 31"></div>
+        <button type="button" class="primary full" id="calculateQuoteBtn">Calculer les moyennes</button>
+        <div id="quoteResults" class="quote-results" aria-live="polite"><p class="muted">Les moyennes apparaîtront ici.</p></div>
+      </section>
+      <p class="small-note">Les plateformes ne fournissent pas toutes un accès public permettant de récupérer automatiquement leurs annonces et historiques de ventes. Les prix ne sont donc pas collectés automatiquement : saisis les prix observés. Les ventes réussies eBay sont distinctes des annonces encore en vente.</p>
+    </section>
     <footer>Vinted Hunter · Tes recherches restent enregistrées sur cet appareil.</footer>
   </main>
 
