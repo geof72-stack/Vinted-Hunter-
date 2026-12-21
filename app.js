@@ -254,8 +254,12 @@ function euroEbay(value) {
 }
 
 function renderEbayQuote(items, total = 0) {
-  // La cote est calculée uniquement sur les annonces avec un prix en euros.
-  const prices = items
+  // Double sécurité : écarte les annonces dont le titre mentionne explicitement un lot.
+  // Le Worker demande aussi à eBay d'exclure "lot" et "lots" côté recherche.
+  const individualItems = items.filter(item => !/\blots?\b/i.test(String(item?.title || "")));
+
+  // La cote est calculée uniquement sur les annonces individuelles avec un prix en euros.
+  const prices = individualItems
     .filter(item => item && item.price != null && (!item.currency || item.currency === "EUR"))
     .map(item => Number(String(item.price).replace(",", ".")))
     .filter(price => Number.isFinite(price) && price > 0)
@@ -302,7 +306,8 @@ ebayApiButton.addEventListener("click", async () => {
 
   try {
     const endpoint = new URL("/search", EBAY_WORKER_URL);
-    endpoint.searchParams.set("q", query);
+    // Exclut les annonces de lots par défaut pour estimer le prix d'une figurine seule.
+    endpoint.searchParams.set("q", `${query} -lot -lots`);
     endpoint.searchParams.set("limit", "50");
     const response = await fetch(endpoint.toString(), {
       headers: { "Accept": "application/json" }
@@ -313,8 +318,9 @@ ebayApiButton.addEventListener("click", async () => {
     }
 
     renderEbayQuote(data.items || [], data.total || 0);
-    const usable = (data.items || []).filter(item => item && item.price != null && (!item.currency || item.currency === "EUR")).length;
-    ebayApiStatus.textContent = `Cote calculée pour « ${query} » : ${usable} prix eBay analysé(s) sur ${data.total || 0} résultat(s) annoncés.`;
+    const individualItems = (data.items || []).filter(item => !/\blots?\b/i.test(String(item?.title || "")));
+    const usable = individualItems.filter(item => item && item.price != null && (!item.currency || item.currency === "EUR")).length;
+    ebayApiStatus.textContent = `Cote calculée pour « ${query} » : ${usable} annonce(s) individuelle(s) analysée(s). Les lots sont exclus automatiquement.`;
   } catch (error) {
     ebayApiStatus.textContent = `Le calcul de la cote eBay a échoué : ${error.message}. Vérifie le Worker et ses identifiants eBay.`;
   } finally {
