@@ -108,9 +108,8 @@ function vintedSearchTerms(value) {
   return normalizeQueryTerms(String(value || "").replace(/%2B/gi, " "));
 }
 function vintedQueryUrl(terms, minPrice = 0, maxPrice = 0, brandIds = []) {
-  // Transmettre les mots avec un espace encodé (%20), pas un + visible.
-  // Vinted reste maître de son interprétation et peut afficher des résultats approximatifs.
-  const searchText = encodeURIComponent(vintedSearchTerms(terms));
+  // Vinted attend ici les espaces sous forme de « + ».
+  const searchText = encodeURIComponent(vintedSearchTerms(terms)).replace(/%20/g, "+");
   const params = [`search_text=${searchText}`, "order=newest_first"];
   if (Number.isFinite(Number(minPrice)) && Number(minPrice) > 0) params.push(`price_from=${encodeURIComponent(String(Number(minPrice)))}`);
   if (Number.isFinite(Number(maxPrice)) && Number(maxPrice) > 0) params.push(`price_to=${encodeURIComponent(String(Number(maxPrice)))}`);
@@ -118,15 +117,10 @@ function vintedQueryUrl(terms, minPrice = 0, maxPrice = 0, brandIds = []) {
   return `https://www.vinted.fr/catalog?${params.join("&")}`;
 }
 function vintedUrl(item) {
-  const selectedIds = new Set();
-  (item.brands || []).forEach(brand => {
-    if (brand.id && /^\d+$/.test(String(brand.id))) {
-      const id = String(brand.id);
-      if (BRAND_GROUPS.funko.includes(id)) BRAND_GROUPS.funko.forEach(groupId => selectedIds.add(groupId));
-      else selectedIds.add(id);
-    }
-  });
-  return vintedQueryUrl(item.keywords, Number(item.minPrice), Number(item.maxPrice), [...selectedIds]);
+  // Les deux marques Funko et Funko Pop sont toujours appliquées à Vinted,
+  // sans afficher de cases à cocher dans le formulaire.
+  const defaultBrandIds = VERIFIED_BRANDS.map(brand => brand.id);
+  return vintedQueryUrl(item.keywords, Number(item.minPrice), Number(item.maxPrice), defaultBrandIds);
 }
 function render() {
   const active = searches.filter(item => item.enabled);
@@ -141,7 +135,6 @@ function render() {
     const brands = item.brands || [];
     return `<article class="search-card">
       <div class="card-top"><div class="card-main"><p class="card-title">${escapeHtml(item.keywords)}</p><span class="status ${item.enabled ? '' : 'off'}">${item.enabled ? '● ACTIVE' : '● EN PAUSE'}</span></div><div class="price">${priceLabel(item)}</div></div>
-      ${brands.length ? `<div class="chips">${brands.map(b => `<span class="chip">Marque : ${escapeHtml(b.name)}${b.id ? '' : ' (ID à renseigner)'}</span>`).join('')}</div>` : ''}
       ${(item.excluded || []).length ? `<div class="chips">${item.excluded.map(word => `<span class="chip">− ${escapeHtml(word)}</span>`).join('')}</div>` : '<p class="muted no-exclusions">Aucun mot exclu</p>'}
       <div class="card-actions platform-actions">
         <a class="open-link vinted-link ${item.enabled ? '' : 'disabled-link'}" href="${vintedUrl(item)}" target="_blank" rel="noopener">Vinted ↗</a>
