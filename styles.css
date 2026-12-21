@@ -30,3 +30,11 @@
 #ebayApiResults .quote-row { padding: 10px 0; border-bottom: 1px solid var(--border, #ddd); }
 #ebayApiResults .quote-row strong { display: block; overflow-wrap: anywhere; }
 #ebayApiResults .quote-row a { color: inherit; font-weight: 600; }
+
+
+/* Cote eBay calculée automatiquement */
+.ebay-quote-result{margin-top:12px;padding:14px;border:1px solid #26364d;border-radius:14px;background:#0b1424}
+.ebay-quote-main{text-align:center;padding:8px 4px 14px}
+.ebay-quote-main strong{display:block;font-size:32px;font-weight:900;color:#67e8f9;margin:5px 0}
+.ebay-quote-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ebay-quote-grid .quote-stat{min-width:0}

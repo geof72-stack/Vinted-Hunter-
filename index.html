@@ -40,7 +40,7 @@
 
     </section>
     <section id="quotesPanel" hidden>
-      <div class="section-head"><div><h2>Estimer une cote</h2><p class="muted">Recherche un objet sur les trois plateformes et compare les prix relevés.</p></div></div>
+      <div class="section-head"><div><h2>Estimer une cote</h2><p class="muted">Estime automatiquement la valeur d’un objet à partir des annonces eBay.</p></div></div>
       <div class="quote-card">
         <label>Photo de l’objet</label>
         <div class="quote-photo-actions">
@@ -65,8 +65,8 @@
           <a id="quoteEbay" class="open-link ebay-link" target="_blank" rel="noopener">eBay ↗</a>
           <a id="quoteLbc" class="open-link leboncoin-link" target="_blank" rel="noopener">Leboncoin ↗</a>
         </div>
-        <button type="button" class="primary" id="searchEbayApi">Rechercher les annonces eBay ici</button>
-        <p id="ebayApiStatus" class="field-help" role="status">La recherche eBay affichera les annonces et leurs prix ici.</p>
+        <button type="button" class="primary" id="searchEbayApi">Calculer la cote moyenne eBay</button>
+        <p id="ebayApiStatus" class="field-help" role="status">Cote calculée à partir des annonces eBay actuellement en vente.</p>
         <div id="ebayApiResults" class="quote-rows" aria-live="polite"></div>
       </div>
       <div class="quote-card">
@@ -112,6 +112,6 @@
       </div>
     </form>
   </dialog>
-  <script src="app.js?v=20261221-ebay"></script>
+  <script src="app.js?v=20261221-cote-ebay"></script>
 </body>
 </html>

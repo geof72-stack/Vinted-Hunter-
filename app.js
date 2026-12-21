@@ -255,29 +255,77 @@ const ebayApiButton = document.getElementById("searchEbayApi");
 const ebayApiStatus = document.getElementById("ebayApiStatus");
 const ebayApiResults = document.getElementById("ebayApiResults");
 
-function renderEbayApiResults(items) {
-  if (!items.length) { ebayApiResults.innerHTML = '<p class="field-help">Aucune annonce trouvée.</p>'; return; }
-  ebayApiResults.innerHTML = items.map(item => {
-    const title = escapeHtml(item.title || "Annonce eBay");
-    const price = item.price != null ? `${escapeHtml(item.price)} ${escapeHtml(item.currency || "EUR")}` : "Prix non indiqué";
-    const image = item.image ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" style="width:76px;height:76px;object-fit:contain;border-radius:8px">` : "";
-    const link = item.url && /^https:\/\//i.test(item.url) ? item.url : "https://www.ebay.fr";
-    return `<article class="quote-row" style="display:flex;gap:12px;align-items:center">${image}<div style="min-width:0;flex:1"><strong>${title}</strong><p class="muted">${price}${item.condition ? ` · ${escapeHtml(item.condition)}` : ""}</p><a href="${escapeHtml(link)}" target="_blank" rel="noopener">Voir sur eBay ↗</a></div></article>`;
-  }).join("");
+function euroEbay(value) {
+  return Number(value).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+}
+
+function renderEbayQuote(items, total = 0) {
+  // La cote est calculée uniquement sur les annonces avec un prix en euros.
+  const prices = items
+    .filter(item => item && item.price != null && (!item.currency || item.currency === "EUR"))
+    .map(item => Number(String(item.price).replace(",", ".")))
+    .filter(price => Number.isFinite(price) && price > 0)
+    .sort((a, b) => a - b);
+
+  if (!prices.length) {
+    ebayApiResults.innerHTML = '<p class="field-help">Aucun prix exploitable trouvé dans les annonces eBay.</p>';
+    return;
+  }
+
+  const mean = prices.reduce((sum, price) => sum + price, 0) / prices.length;
+  const middle = Math.floor(prices.length / 2);
+  const median = prices.length % 2
+    ? prices[middle]
+    : (prices[middle - 1] + prices[middle]) / 2;
+
+  ebayApiResults.innerHTML = `
+    <div class="ebay-quote-result">
+      <div class="ebay-quote-main">
+        <span class="muted">Cote moyenne eBay</span>
+        <strong>${euroEbay(mean)}</strong>
+        <span class="muted">${prices.length} annonce(s) avec prix analysée(s)</span>
+      </div>
+      <div class="ebay-quote-grid">
+        <div class="quote-stat"><span class="muted">Prix médian</span><strong>${euroEbay(median)}</strong></div>
+        <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${euroEbay(prices[0])}</strong></div>
+        <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${euroEbay(prices[prices.length - 1])}</strong></div>
+        <div class="quote-stat"><span class="muted">Résultats eBay</span><strong>${Number(total).toLocaleString("fr-FR")}</strong></div>
+      </div>
+      <p class="field-help">Estimation basée sur les annonces actuellement en vente, et non sur les ventes terminées. Les frais de livraison et l’état des objets ne sont pas déduits.</p>
+    </div>`;
 }
 
 ebayApiButton.addEventListener("click", async () => {
   const query = quoteSearchText().trim();
-  if (!query) { ebayApiStatus.textContent = "Saisis un mot-clé ou sélectionne une marque avant de lancer la recherche."; return; }
-  ebayApiButton.disabled = true; ebayApiStatus.textContent = "Recherche des annonces eBay…"; ebayApiResults.innerHTML = "";
+  if (!query) {
+    ebayApiStatus.textContent = "Saisis un mot-clé ou sélectionne une marque avant de calculer la cote.";
+    return;
+  }
+
+  ebayApiButton.disabled = true;
+  ebayApiStatus.textContent = "Calcul de la cote à partir des annonces eBay…";
+  ebayApiResults.innerHTML = "";
+
   try {
-    const endpoint = new URL("/search", EBAY_WORKER_URL); endpoint.searchParams.set("q", query); endpoint.searchParams.set("limit", "20");
-    const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
+    const endpoint = new URL("/search", EBAY_WORKER_URL);
+    endpoint.searchParams.set("q", query);
+    endpoint.searchParams.set("limit", "50");
+    const response = await fetch(endpoint.toString(), {
+      headers: { "Accept": "application/json" }
+    });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
-    renderEbayApiResults(data.items || []); ebayApiStatus.textContent = `${data.count || 0} annonce(s) affichée(s) sur ${data.total || 0} résultat(s) eBay.`;
-  } catch (error) { ebayApiStatus.textContent = `La recherche eBay a échoué : ${error.message}. Vérifie le Worker et ses identifiants eBay.`; }
-  finally { ebayApiButton.disabled = false; }
+    if (!response.ok) {
+      throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
+    }
+
+    renderEbayQuote(data.items || [], data.total || 0);
+    const usable = (data.items || []).filter(item => item && item.price != null && (!item.currency || item.currency === "EUR")).length;
+    ebayApiStatus.textContent = `Cote calculée pour « ${query} » : ${usable} prix eBay analysé(s) sur ${data.total || 0} résultat(s) annoncés.`;
+  } catch (error) {
+    ebayApiStatus.textContent = `Le calcul de la cote eBay a échoué : ${error.message}. Vérifie le Worker et ses identifiants eBay.`;
+  } finally {
+    ebayApiButton.disabled = false;
+  }
 });
 
 function clearQuotePhoto() {
