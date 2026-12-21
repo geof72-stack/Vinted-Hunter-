@@ -248,6 +248,38 @@ function updateQuoteLinks() {
 quoteQuery.addEventListener("input", updateQuoteLinks);
 document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.addEventListener('change', updateQuoteLinks));
 updateQuoteLinks();
+
+// Recherche eBay via le Worker Cloudflare : les identifiants restent côté serveur.
+const EBAY_WORKER_URL = "https://cotepop-ebay.geoffray72-belliot.workers.dev";
+const ebayApiButton = document.getElementById("searchEbayApi");
+const ebayApiStatus = document.getElementById("ebayApiStatus");
+const ebayApiResults = document.getElementById("ebayApiResults");
+
+function renderEbayApiResults(items) {
+  if (!items.length) { ebayApiResults.innerHTML = '<p class="field-help">Aucune annonce trouvée.</p>'; return; }
+  ebayApiResults.innerHTML = items.map(item => {
+    const title = escapeHtml(item.title || "Annonce eBay");
+    const price = item.price != null ? `${escapeHtml(item.price)} ${escapeHtml(item.currency || "EUR")}` : "Prix non indiqué";
+    const image = item.image ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" style="width:76px;height:76px;object-fit:contain;border-radius:8px">` : "";
+    const link = item.url && /^https:\/\//i.test(item.url) ? item.url : "https://www.ebay.fr";
+    return `<article class="quote-row" style="display:flex;gap:12px;align-items:center">${image}<div style="min-width:0;flex:1"><strong>${title}</strong><p class="muted">${price}${item.condition ? ` · ${escapeHtml(item.condition)}` : ""}</p><a href="${escapeHtml(link)}" target="_blank" rel="noopener">Voir sur eBay ↗</a></div></article>`;
+  }).join("");
+}
+
+ebayApiButton.addEventListener("click", async () => {
+  const query = quoteSearchText().trim();
+  if (!query) { ebayApiStatus.textContent = "Saisis un mot-clé ou sélectionne une marque avant de lancer la recherche."; return; }
+  ebayApiButton.disabled = true; ebayApiStatus.textContent = "Recherche des annonces eBay…"; ebayApiResults.innerHTML = "";
+  try {
+    const endpoint = new URL("/search", EBAY_WORKER_URL); endpoint.searchParams.set("q", query); endpoint.searchParams.set("limit", "20");
+    const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
+    renderEbayApiResults(data.items || []); ebayApiStatus.textContent = `${data.count || 0} annonce(s) affichée(s) sur ${data.total || 0} résultat(s) eBay.`;
+  } catch (error) { ebayApiStatus.textContent = `La recherche eBay a échoué : ${error.message}. Vérifie le Worker et ses identifiants eBay.`; }
+  finally { ebayApiButton.disabled = false; }
+});
+
 function clearQuotePhoto() {
   const cameraInput = document.getElementById('quotePhotoCamera'); const libraryInput = document.getElementById('quotePhotoLibrary'); const preview = document.getElementById('quotePreview');
   cameraInput.value = ''; libraryInput.value = ''; preview.removeAttribute('src'); preview.hidden = true;

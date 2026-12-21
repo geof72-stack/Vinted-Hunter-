@@ -24,3 +24,9 @@
 .quote-photo-actions .secondary{flex:1 1 145px;min-height:44px}
 .quote-photo-actions .remove-photo{flex:0 0 42px}
 .visually-hidden-file{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+
+/* Résultats eBay intégrés dans CotePop */
+#searchEbayApi { margin-top: 12px; width: 100%; }
+#ebayApiResults .quote-row { padding: 10px 0; border-bottom: 1px solid var(--border, #ddd); }
+#ebayApiResults .quote-row strong { display: block; overflow-wrap: anywhere; }
+#ebayApiResults .quote-row a { color: inherit; font-weight: 600; }
