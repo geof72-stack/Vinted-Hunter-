@@ -108,14 +108,13 @@ function vintedSearchTerms(value) {
   return normalizeQueryTerms(String(value || "").replace(/%2B/gi, " "));
 }
 function vintedQueryUrl(terms, minPrice = 0, maxPrice = 0, brandIds = []) {
-  // Encode spaces as %20 and defensively remove any plus signs from the final URL.
-  const params = [`search_text=${encodeURIComponent(vintedSearchTerms(terms))}`, "order=newest_first"];
+  // Vinted attend ici les espaces sous forme de « + ».
+  const searchText = encodeURIComponent(vintedSearchTerms(terms)).replace(/%20/g, "+");
+  const params = [`search_text=${searchText}`, "order=newest_first"];
   if (Number.isFinite(Number(minPrice)) && Number(minPrice) > 0) params.push(`price_from=${encodeURIComponent(String(Number(minPrice)))}`);
   if (Number.isFinite(Number(maxPrice)) && Number(maxPrice) > 0) params.push(`price_to=${encodeURIComponent(String(Number(maxPrice)))}`);
   for (const id of brandIds) params.push(`brand_ids%5B%5D=${encodeURIComponent(String(id))}`);
-  return `https://www.vinted.fr/catalog?${params.join("&")}`
-    .replace(/\+/g, "%20")
-    .replace(/%2B/gi, "%20");
+  return `https://www.vinted.fr/catalog?${params.join("&")}`;
 }
 function vintedUrl(item) {
   const selectedIds = new Set();
