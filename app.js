@@ -108,8 +108,9 @@ function vintedSearchTerms(value) {
   return normalizeQueryTerms(String(value || "").replace(/%2B/gi, " "));
 }
 function vintedQueryUrl(terms, minPrice = 0, maxPrice = 0, brandIds = []) {
-  // Vinted attend ici les espaces sous forme de « + ».
-  const searchText = encodeURIComponent(vintedSearchTerms(terms)).replace(/%20/g, "+");
+  // Transmettre les mots avec un espace encodé (%20), pas un + visible.
+  // Vinted reste maître de son interprétation et peut afficher des résultats approximatifs.
+  const searchText = encodeURIComponent(vintedSearchTerms(terms));
   const params = [`search_text=${searchText}`, "order=newest_first"];
   if (Number.isFinite(Number(minPrice)) && Number(minPrice) > 0) params.push(`price_from=${encodeURIComponent(String(Number(minPrice)))}`);
   if (Number.isFinite(Number(maxPrice)) && Number(maxPrice) > 0) params.push(`price_to=${encodeURIComponent(String(Number(maxPrice)))}`);
