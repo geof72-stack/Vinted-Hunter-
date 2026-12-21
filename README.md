@@ -40,3 +40,9 @@ Les plateformes appliquent leurs propres règles de recherche. Les exclusions et
 ## Recherche multi-plateformes
 
 Chaque recherche propose des liens vers Vinted, eBay et Leboncoin. Le lien Leboncoin transmet les mots-clés et, lorsqu’ils sont renseignés, les prix minimum et maximum. Le tri et certains filtres restent à vérifier sur Leboncoin après ouverture.
+
+
+## Cotes eBay multi-marchés
+La page Cotes affiche maintenant trois estimations séparées : France (EBAY_FR), États-Unis (EBAY_US) et Europe en euros (France, Allemagne, Italie, Espagne, Pays-Bas et Belgique). La France est incluse dans l'agrégat européen. Les prix américains restent affichés en USD pour éviter une conversion approximative.
+
+Pour activer cette fonction, le Worker Cloudflare existant doit aussi être remplacé par le fichier `cloudflare-worker-multi-markets.js` fourni à la racine de l'archive. Dans Cloudflare > Workers & Pages > cotepop-ebay > Edit code, remplacer le code par celui du fichier, puis Deploy. Conserver les secrets `EBAY_CLIENT_ID` et `EBAY_CLIENT_SECRET` déjà configurés.

@@ -253,77 +253,100 @@ function euroEbay(value) {
   return Number(value).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 }
 
-function renderEbayQuote(items, total = 0) {
-  // Double sécurité : écarte les annonces dont le titre mentionne explicitement un lot.
-  // Le Worker demande aussi à eBay d'exclure "lot" et "lots" côté recherche.
-  const individualItems = items.filter(item => !/\blots?\b/i.test(String(item?.title || "")));
 
-  // La cote est calculée uniquement sur les annonces individuelles avec un prix en euros.
-  const prices = individualItems
-    .filter(item => item && item.price != null && (!item.currency || item.currency === "EUR"))
-    .map(item => Number(String(item.price).replace(",", ".")))
-    .filter(price => Number.isFinite(price) && price > 0)
-    .sort((a, b) => a - b);
+function formatEbayPrice(value, currency) {
+  return Number(value).toLocaleString("fr-FR", {
+    style: "currency", currency, maximumFractionDigits: 2
+  });
+}
 
-  if (!prices.length) {
-    ebayApiResults.innerHTML = '<p class="field-help">Aucun prix exploitable trouvé dans les annonces eBay.</p>';
-    return;
-  }
-
-  const mean = prices.reduce((sum, price) => sum + price, 0) / prices.length;
+function getEbayStats(payload, currency) {
+  const items = (payload?.items || [])
+    .filter(item => !/\blots?\b/i.test(String(item?.title || "")))
+    .filter(item => item && item.price != null && (!item.currency || item.currency === currency));
+  const prices = items.map(item => Number(String(item.price).replace(",", ".")))
+    .filter(price => Number.isFinite(price) && price > 0).sort((a, b) => a - b);
+  if (!prices.length) return { count: 0, total: Number(payload?.total || 0), prices: [] };
   const middle = Math.floor(prices.length / 2);
-  const median = prices.length % 2
-    ? prices[middle]
-    : (prices[middle - 1] + prices[middle]) / 2;
+  const median = prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2;
+  return {
+    count: prices.length, total: Number(payload?.total || 0), prices,
+    mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median
+  };
+}
 
-  ebayApiResults.innerHTML = `
+function renderEbayMarketCard(label, flag, payload, currency) {
+  const stats = getEbayStats(payload, currency);
+  if (!stats.count) return `
     <div class="ebay-quote-result">
-      <div class="ebay-quote-flag" role="img" aria-label="France"><span></span><span></span><span></span></div>
+      <div class="ebay-quote-flag-emoji" role="img" aria-label="${label}">${flag}</div>
+      <div class="ebay-quote-main"><span class="muted">Cote ${label}</span><strong>—</strong>
+      <span class="muted">Aucune annonce avec prix exploitable</span></div>
+    </div>`;
+  return `
+    <div class="ebay-quote-result">
+      <div class="ebay-quote-flag-emoji" role="img" aria-label="${label}">${flag}</div>
       <div class="ebay-quote-main">
-        <span class="muted">Cote moyenne eBay</span>
-        <strong>${euroEbay(mean)}</strong>
-        <span class="muted">${prices.length} annonce(s) avec prix analysée(s)</span>
+        <span class="muted">Cote ${label}</span>
+        <strong>${formatEbayPrice(stats.mean, currency)}</strong>
+        <span class="muted">${stats.count} annonce(s) individuelle(s) analysée(s)</span>
       </div>
       <div class="ebay-quote-grid">
-        <div class="quote-stat"><span class="muted">Prix médian</span><strong>${euroEbay(median)}</strong></div>
-        <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${euroEbay(prices[0])}</strong></div>
-        <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${euroEbay(prices[prices.length - 1])}</strong></div>
-        <div class="quote-stat"><span class="muted">Résultats eBay</span><strong>${Number(total).toLocaleString("fr-FR")}</strong></div>
+        <div class="quote-stat"><span class="muted">Prix médian</span><strong>${formatEbayPrice(stats.median, currency)}</strong></div>
+        <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], currency)}</strong></div>
+        <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length - 1], currency)}</strong></div>
+        <div class="quote-stat"><span class="muted">Résultats eBay</span><strong>${stats.total.toLocaleString("fr-FR")}</strong></div>
       </div>
-      <p class="field-help">Estimation basée sur les annonces actuellement en vente, et non sur les ventes terminées. Les frais de livraison et l’état des objets ne sont pas déduits.</p>
+      <p class="field-help">Annonces actuellement en vente. Les lots sont exclus. Les frais de livraison et l’état des objets ne sont pas déduits.</p>
     </div>`;
 }
 
 ebayApiButton.addEventListener("click", async () => {
   const query = quoteSearchText().trim();
   if (!query) {
-    ebayApiStatus.textContent = "Saisis un mot-clé ou sélectionne une marque avant de calculer la cote.";
+    ebayApiStatus.textContent = "Saisis un mot-clé avant de calculer les cotes.";
     return;
   }
-
   ebayApiButton.disabled = true;
-  ebayApiStatus.textContent = "Calcul de la cote à partir des annonces eBay…";
+  ebayApiStatus.textContent = "Calcul des cotes eBay France, États-Unis et Europe…";
   ebayApiResults.innerHTML = "";
-
   try {
-    const endpoint = new URL("/search", EBAY_WORKER_URL);
-    // Exclut les annonces de lots par défaut pour estimer le prix d'une figurine seule.
+    const endpoint = new URL("/multi-search", EBAY_WORKER_URL);
     endpoint.searchParams.set("q", `${query} -lot -lots`);
     endpoint.searchParams.set("limit", "50");
-    const response = await fetch(endpoint.toString(), {
-      headers: { "Accept": "application/json" }
-    });
+    endpoint.searchParams.set("marketplaces", "EBAY_FR,EBAY_US,EBAY_DE,EBAY_IT,EBAY_ES,EBAY_NL,EBAY_BE");
+    const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
     const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
-    }
+    if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
 
-    renderEbayQuote(data.items || [], data.total || 0);
-    const individualItems = (data.items || []).filter(item => !/\blots?\b/i.test(String(item?.title || "")));
-    const usable = individualItems.filter(item => item && item.price != null && (!item.currency || item.currency === "EUR")).length;
-    ebayApiStatus.textContent = `Cote calculée pour « ${query} » : ${usable} annonce(s) individuelle(s) analysée(s). Les lots sont exclus automatiquement.`;
+    const markets = data.markets || {};
+    const europeanIds = ["EBAY_FR", "EBAY_DE", "EBAY_IT", "EBAY_ES", "EBAY_NL", "EBAY_BE"];
+    const europeItems = [];
+    let europeTotal = 0;
+    const seenEuropeItems = new Set();
+    europeanIds.forEach(id => {
+      const market = markets[id] || {};
+      europeTotal += Number(market.total || 0);
+      (market.items || []).forEach(item => {
+        const uniqueId = item.itemId || item.legacyItemId || `${item.title}|${item.price}|${item.itemWebUrl}`;
+        if (!seenEuropeItems.has(uniqueId)) {
+          seenEuropeItems.add(uniqueId);
+          europeItems.push(item);
+        }
+      });
+    });
+    const europe = { items: europeItems, total: europeTotal };
+    ebayApiResults.innerHTML = `<div class="ebay-quote-results-list">
+      ${renderEbayMarketCard("France", "🇫🇷", markets.EBAY_FR, "EUR")}
+      ${renderEbayMarketCard("États-Unis", "🇺🇸", markets.EBAY_US, "USD")}
+      ${renderEbayMarketCard("Europe", "🇪🇺", europe, "EUR")}
+    </div>`;
+    const frCount = getEbayStats(markets.EBAY_FR, "EUR").count;
+    const usCount = getEbayStats(markets.EBAY_US, "USD").count;
+    const euCount = getEbayStats(europe, "EUR").count;
+    ebayApiStatus.textContent = `Cotes calculées pour « ${query} » : ${frCount} annonce(s) en France, ${usCount} aux États-Unis et ${euCount} en Europe. La France est incluse dans la cote européenne. Les lots sont exclus automatiquement.`;
   } catch (error) {
-    ebayApiStatus.textContent = `Le calcul de la cote eBay a échoué : ${error.message}. Vérifie le Worker et ses identifiants eBay.`;
+    ebayApiStatus.textContent = `Le calcul des cotes eBay a échoué : ${error.message}. Le Worker Cloudflare doit d’abord être mis à jour avec la version multi-marchés.`;
   } finally {
     ebayApiButton.disabled = false;
   }
