@@ -215,10 +215,7 @@ document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener(
   document.querySelectorAll(".tab-btn").forEach(tab => tab.classList.toggle("active", tab === button));
 }));
 
-// Recherche Cotes : liens directs et relevés de prix conservés localement.
-const QUOTE_KEY = "vinted-hunter-price-observations-v1";
-let quoteObservations = [];
-try { quoteObservations = JSON.parse(localStorage.getItem(QUOTE_KEY) || "[]"); if (!Array.isArray(quoteObservations)) quoteObservations = []; } catch { quoteObservations = []; }
+// Recherche Cotes : liens directs et estimation automatique des prix eBay.
 const quoteQuery = document.getElementById("quoteQuery");
 // Dans l’onglet Cotes, Funko et Funko Pop sont toujours sélectionnés
 // en arrière-plan : les cases ne sont pas affichées à l’utilisateur.
@@ -356,18 +353,6 @@ document.getElementById('clearQuoteSearch').addEventListener('click', () => {
   quoteQuery.value = '';
   updateQuoteLinks();
 });
-function euroQuote(n) { return Number(n).toLocaleString("fr-FR", {style:"currency",currency:"EUR"}); }
-function renderQuoteObservations() {
-  const groups = ["Vinted","eBay en cours","eBay vendues","Leboncoin"];
-  const stats = groups.map(group => { const vals = quoteObservations.filter(x => x.platform === group).map(x => Number(x.price)).filter(Number.isFinite); const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null; return `<div class="quote-stat"><span class="muted">${group}</span><strong>${avg === null ? "—" : euroQuote(avg)}</strong><span class="muted">${vals.length} prix relevé(s)</span></div>`; }).join("");
-  document.getElementById("quoteStats").innerHTML = stats;
-  document.getElementById("quoteRows").innerHTML = quoteObservations.map((x,i)=>`<div class="quote-row"><span>${escapeHtml(x.platform)}</span><strong>${euroQuote(x.price)}</strong><button type="button" data-quote-remove="${i}" aria-label="Supprimer">×</button></div>`).join("");
-  document.querySelectorAll("[data-quote-remove]").forEach(btn=>btn.addEventListener("click",()=>{quoteObservations.splice(Number(btn.dataset.quoteRemove),1); saveQuoteObservations();}));
-}
-function saveQuoteObservations(){localStorage.setItem(QUOTE_KEY,JSON.stringify(quoteObservations));renderQuoteObservations();}
-document.getElementById("addQuotePrice").addEventListener("click",()=>{const price=Number(document.getElementById("quotePrice").value);if(!Number.isFinite(price)||price<=0){alert("Indique un prix supérieur à zéro.");return;}quoteObservations.unshift({platform:document.getElementById("quotePlatform").value,price});document.getElementById("quotePrice").value="";saveQuoteObservations();});
-document.getElementById("clearQuotes").addEventListener("click",()=>{if(confirm("Effacer tous les prix relevés ?")){quoteObservations=[];saveQuoteObservations();}});
-renderQuoteObservations();
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});
 render();

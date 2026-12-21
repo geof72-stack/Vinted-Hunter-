@@ -54,20 +54,9 @@
         <p id="ebayApiStatus" class="field-help" role="status">Cote calculée à partir des annonces eBay actuellement en vente.</p>
         <div id="ebayApiResults" class="quote-rows" aria-live="polite"></div>
       </div>
-      <div class="quote-card">
-        <h3>Relevé des prix</h3>
-        <p class="field-help">Les sites ne permettent pas tous une lecture automatique des prix depuis cette application. Ajoute les prix affichés après consultation : les moyennes seront calculées automatiquement ici.</p>
-        <div class="price-grid">
-          <div><label for="quotePlatform">Plateforme / type</label><select id="quotePlatform"><option value="Vinted">Vinted · annonces en cours</option><option value="eBay en cours">eBay · ventes en cours</option><option value="eBay vendues">eBay · ventes réussies</option><option value="Leboncoin">Leboncoin · annonces en cours</option></select></div>
-          <div><label for="quotePrice">Prix (€)</label><input id="quotePrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex. 25,00"></div>
-        </div>
-        <button type="button" class="primary" id="addQuotePrice">Ajouter ce prix</button>
-        <div id="quoteStats" class="quote-stats"></div>
-        <div id="quoteRows" class="quote-rows"></div>
-        <button type="button" class="secondary" id="clearQuotes">Effacer les relevés</button>
-      </div>
+
     </section>
-    <footer>CotePop · Tes recherches et relevés restent enregistrés sur cet appareil.</footer>
+    <footer>CotePop · Tes recherches restent enregistrées sur cet appareil.</footer>
   </main>
 
   <dialog id="editor">
@@ -91,6 +80,6 @@
       </div>
     </form>
   </dialog>
-  <script src="app.js?v=20261221-cote-ebay"></script>
+  <script src="app.js?v=20261221-cotes-sans-releves"></script>
 </body>
 </html>
