@@ -220,14 +220,17 @@ const QUOTE_KEY = "vinted-hunter-price-observations-v1";
 let quoteObservations = [];
 try { quoteObservations = JSON.parse(localStorage.getItem(QUOTE_KEY) || "[]"); if (!Array.isArray(quoteObservations)) quoteObservations = []; } catch { quoteObservations = []; }
 const quoteQuery = document.getElementById("quoteQuery");
+// Dans l’onglet Cotes, Funko et Funko Pop sont toujours sélectionnés
+// en arrière-plan : les cases ne sont pas affichées à l’utilisateur.
+const QUOTE_BRAND_NAMES = ["Funko", "Funko Pop"];
+const QUOTE_VINTED_BRAND_IDS = ["295656", "15436642"];
 function quoteSearchText() {
-  const selected = [...document.querySelectorAll('#quoteBrandOptions input:checked')].map(input => input.value);
-  return vintedSearchTerms([...new Set(selected), quoteQuery.value].filter(Boolean).join(' '));
+  return vintedSearchTerms([...QUOTE_BRAND_NAMES, quoteQuery.value].filter(Boolean).join(' '));
 }
 function updateQuoteLinks() {
   const q = quoteSearchText();
   const query = normalizeQueryTerms(q);
-  const vintedHref = vintedQueryUrl(query);
+  const vintedHref = vintedQueryUrl(quoteQuery.value, 0, 0, QUOTE_VINTED_BRAND_IDS);
   const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", query); e.searchParams.set("_sop", "10");
   const l = new URL("https://www.leboncoin.fr/recherche"); l.searchParams.set("text", query);
   document.getElementById("quoteVinted").href = vintedHref;
@@ -238,7 +241,6 @@ function updateQuoteLinks() {
 // Mise à jour des liens sans modifier le texte saisi : les espaces restent
 // libres pendant la frappe, y compris l'espace en fin de saisie.
 quoteQuery.addEventListener("input", updateQuoteLinks);
-document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.addEventListener('change', updateQuoteLinks));
 updateQuoteLinks();
 
 // Recherche eBay via le Worker Cloudflare : les identifiants restent côté serveur.
@@ -322,7 +324,6 @@ ebayApiButton.addEventListener("click", async () => {
 
 document.getElementById('clearQuoteSearch').addEventListener('click', () => {
   quoteQuery.value = '';
-  document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.checked = false);
   updateQuoteLinks();
 });
 function euroQuote(n) { return Number(n).toLocaleString("fr-FR", {style:"currency",currency:"EUR"}); }
