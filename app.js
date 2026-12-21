@@ -278,6 +278,7 @@ function renderEbayQuote(items, total = 0) {
 
   ebayApiResults.innerHTML = `
     <div class="ebay-quote-result">
+      <div class="ebay-quote-flag" role="img" aria-label="France"><span></span><span></span><span></span></div>
       <div class="ebay-quote-main">
         <span class="muted">Cote moyenne eBay</span>
         <strong>${euroEbay(mean)}</strong>

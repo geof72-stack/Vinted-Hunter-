@@ -24,7 +24,12 @@
 
 
 /* Cote eBay calculée automatiquement */
-.ebay-quote-result{margin-top:12px;padding:14px;border:1px solid #26364d;border-radius:14px;background:#0b1424}
+.ebay-quote-result{position:relative;margin-top:12px;padding:14px;border:1px solid #26364d;border-radius:14px;background:#0b1424}
+.ebay-quote-flag{position:absolute;top:16px;left:16px;display:flex;width:38px;height:26px;overflow:hidden;border-radius:3px;box-shadow:0 1px 4px #0008}
+.ebay-quote-flag span{flex:1}
+.ebay-quote-flag span:nth-child(1){background:#0055a4}
+.ebay-quote-flag span:nth-child(2){background:#fff}
+.ebay-quote-flag span:nth-child(3){background:#ef4135}
 .ebay-quote-main{text-align:center;padding:8px 4px 14px}
 .ebay-quote-main strong{display:block;font-size:32px;font-weight:900;color:#67e8f9;margin:5px 0}
 .ebay-quote-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
