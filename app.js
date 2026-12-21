@@ -110,7 +110,7 @@ function vintedSearchTerms(value) {
 function vintedQueryUrl(terms, minPrice = 0, maxPrice = 0, brandIds = []) {
   // Vinted attend ici les espaces sous forme de « + ».
   const searchText = encodeURIComponent(vintedSearchTerms(terms)).replace(/%20/g, "+");
-  const params = [`search_text=${searchText}`, "order=newest_first"];
+  const params = [`search_text=${searchText}`, "order=relevance"];
   if (Number.isFinite(Number(minPrice)) && Number(minPrice) > 0) params.push(`price_from=${encodeURIComponent(String(Number(minPrice)))}`);
   if (Number.isFinite(Number(maxPrice)) && Number(maxPrice) > 0) params.push(`price_to=${encodeURIComponent(String(Number(maxPrice)))}`);
   for (const id of brandIds) params.push(`brand_ids%5B%5D=${encodeURIComponent(String(id))}`);
@@ -260,23 +260,9 @@ function formatEbayPrice(value, currency) {
   });
 }
 
-// Exclut les annonces de lots en plusieurs langues, en reconnaissant les mots entiers.
-// On évite les termes trop génériques (ex. « set ») qui élimineraient des figurines seules.
-const EBAY_LOT_TERMS = [
-  "lot", "lots", "bundle", "bundles", "bulk", "konvolut", "konvolute",
-  "lote", "lotes", "lotto", "lotti", "partij", "partijen",
-  "conjunto", "conjuntos", "pacote", "pacotes", "zestaw", "zestawy"
-];
-const EBAY_LOT_TITLE_REGEX = new RegExp(
-  `(?:^|[^\\p{L}\\p{N}])(?:${EBAY_LOT_TERMS.join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu"
-);
-function isEbayLotListing(item) {
-  return EBAY_LOT_TITLE_REGEX.test(String(item?.title || ""));
-}
-
 function getEbayStats(payload, currency) {
   const items = (payload?.items || [])
-    .filter(item => !isEbayLotListing(item))
+    .filter(item => !/\blots?\b/i.test(String(item?.title || "")))
     .filter(item => item && item.price != null && (!item.currency || item.currency === currency));
   const prices = items.map(item => Number(String(item.price).replace(",", ".")))
     .filter(price => Number.isFinite(price) && price > 0).sort((a, b) => a - b);
@@ -326,7 +312,7 @@ ebayApiButton.addEventListener("click", async () => {
   ebayApiResults.innerHTML = "";
   try {
     const endpoint = new URL("/multi-search", EBAY_WORKER_URL);
-    endpoint.searchParams.set("q", `${query} -lot -lots -bundle -bundles -bulk -konvolut -konvolute -lote -lotes -lotto -lotti -partij -partijen -conjunto -conjuntos -pacote -pacotes -zestaw -zestawy`);
+    endpoint.searchParams.set("q", `${query} -lot -lots`);
     endpoint.searchParams.set("limit", "50");
     endpoint.searchParams.set("marketplaces", "EBAY_FR,EBAY_US,EBAY_DE,EBAY_IT,EBAY_ES,EBAY_NL,EBAY_BE");
     const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
@@ -358,7 +344,7 @@ ebayApiButton.addEventListener("click", async () => {
     const frCount = getEbayStats(markets.EBAY_FR, "EUR").count;
     const usCount = getEbayStats(markets.EBAY_US, "USD").count;
     const euCount = getEbayStats(europe, "EUR").count;
-    ebayApiStatus.textContent = `Cotes calculées pour « ${query} » : ${frCount} annonce(s) en France, ${usCount} aux États-Unis et ${euCount} en Europe. La France est incluse dans la cote européenne. Les annonces de lots sont exclues automatiquement (plusieurs langues).`;
+    ebayApiStatus.textContent = `Cotes calculées pour « ${query} » : ${frCount} annonce(s) en France, ${usCount} aux États-Unis et ${euCount} en Europe. La France est incluse dans la cote européenne. Les lots sont exclus automatiquement.`;
   } catch (error) {
     ebayApiStatus.textContent = `Le calcul des cotes eBay a échoué : ${error.message}. Le Worker Cloudflare doit d’abord être mis à jour avec la version multi-marchés.`;
   } finally {
