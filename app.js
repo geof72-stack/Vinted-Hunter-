@@ -190,18 +190,9 @@ document.querySelectorAll("#brandOptions input[type=checkbox]").forEach(box => b
   if (!box.checked) selectedBrands = selectedBrands.filter(b => b.id !== brand.id);
   renderBrandSelection();
 }));
+// Ne jamais réécrire la valeur du champ pendant la frappe : cela supprimait
+// l'espace final et empêchait l'utilisateur de séparer les mots au clavier.
 const searchKeywordsInput = document.getElementById("keywords");
-searchKeywordsInput.addEventListener("input", () => {
-  const start = searchKeywordsInput.selectionStart;
-  const before = searchKeywordsInput.value.slice(0, start);
-  const normalizedBefore = normalizeSearchTerms(before);
-  const normalized = normalizeSearchTerms(searchKeywordsInput.value);
-  if (normalized !== searchKeywordsInput.value) {
-    searchKeywordsInput.value = normalized;
-    const pos = Math.min(normalized.length, normalizedBefore.length);
-    searchKeywordsInput.setSelectionRange(pos, pos);
-  }
-});
 form.addEventListener("submit", event => {
   event.preventDefault();
   const id = document.getElementById("searchId").value;
@@ -244,19 +235,18 @@ function quoteSearchText() {
 }
 function updateQuoteLinks() {
   const q = quoteSearchText();
-  const vintedHref = vintedQueryUrl(q);
-  const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", q); e.searchParams.set("_sop", "10");
-  const l = new URL("https://www.leboncoin.fr/recherche"); l.searchParams.set("text", q);
+  const query = normalizeQueryTerms(q);
+  const vintedHref = vintedQueryUrl(query);
+  const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", query); e.searchParams.set("_sop", "10");
+  const l = new URL("https://www.leboncoin.fr/recherche"); l.searchParams.set("text", query);
   document.getElementById("quoteVinted").href = vintedHref;
   document.getElementById("quoteEbay").href = e.toString();
   document.getElementById("quoteLbc").href = l.toString().replace(/\+/g, "%20");
   ["quoteVinted","quoteEbay","quoteLbc"].forEach(id => { document.getElementById(id).style.opacity = q ? "1" : ".45"; });
 }
-quoteQuery.addEventListener("input", () => {
-  const normalized = normalizeSearchTerms(quoteQuery.value);
-  if (normalized !== quoteQuery.value) quoteQuery.value = normalized;
-  updateQuoteLinks();
-});
+// Mise à jour des liens sans modifier le texte saisi : les espaces restent
+// libres pendant la frappe, y compris l'espace en fin de saisie.
+quoteQuery.addEventListener("input", updateQuoteLinks);
 document.querySelectorAll('#quoteBrandOptions input').forEach(input => input.addEventListener('change', updateQuoteLinks));
 updateQuoteLinks();
 function clearQuotePhoto() {
