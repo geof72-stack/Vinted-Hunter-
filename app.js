@@ -242,6 +242,7 @@ updateQuoteLinks();
 
 // Recherche eBay via le Worker Cloudflare : les identifiants restent côté serveur.
 const EBAY_WORKER_URL = "https://cotepop-ebay.geoffray72-belliot.workers.dev";
+const LEBONCOIN_WORKER_URL = "https://cotepop-leboncoin.geoffray72-belliot.workers.dev";
 const quoteApiButton = document.getElementById("searchQuotesApi");
 const ebayApiStatus = document.getElementById("ebayApiStatus");
 const ebayApiResults = document.getElementById("ebayApiResults");
@@ -292,6 +293,71 @@ function getEbayStats(payload, currency) {
     total: Number(payload?.total || 0), prices,
     mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median
   };
+}
+
+function getLeboncoinStats(payload) {
+  const lotTerms = ["lot", "lots", "bundle", "bundles", "bulk", "konvolut", "konvolute", "lote", "lotes", "lotto", "lotti", "partij", "partijen", "conjunto", "conjuntos", "pacote", "pacotes", "zestaw", "zestawy"];
+  const lotRegex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${lotTerms.join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu");
+  const ads = Array.isArray(payload?.ads) ? payload.ads : [];
+  const usableAds = ads.filter(ad => ad && !lotRegex.test(String(ad.title || "")) && Number.isFinite(Number(ad.price)) && Number(ad.price) > 0);
+  const allPrices = usableAds.map(ad => Number(ad.price)).sort((a, b) => a - b);
+  if (!allPrices.length) return { count: 0, rawCount: 0, excludedCount: ads.length, total: Number(payload?.total || 0), prices: [], ads: [] };
+  const percentile = (values, p) => {
+    const position = (values.length - 1) * p;
+    const lower = Math.floor(position);
+    const fraction = position - lower;
+    return values[lower] + (values[Math.min(lower + 1, values.length - 1)] - values[lower]) * fraction;
+  };
+  let prices = allPrices;
+  if (allPrices.length >= 8) {
+    const q1 = percentile(allPrices, 0.25);
+    const q3 = percentile(allPrices, 0.75);
+    const iqr = q3 - q1;
+    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr && price <= q3 + 1.5 * iqr);
+    if (filtered.length) prices = filtered;
+  }
+  const middle = Math.floor(prices.length / 2);
+  const median = prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2;
+  const retained = new Set(prices);
+  const retainedAds = usableAds.filter(ad => retained.has(Number(ad.price)));
+  return {
+    count: prices.length,
+    rawCount: allPrices.length,
+    excludedCount: ads.length - prices.length,
+    total: Number(payload?.total || ads.length),
+    prices,
+    ads: retainedAds,
+    mean: prices.reduce((sum, price) => sum + price, 0) / prices.length,
+    median
+  };
+}
+
+function renderLeboncoinQuote(stats, ads = []) {
+  if (!stats.count) return `
+    <div class="ebay-quote-result">
+      <div class="ebay-quote-main"><span class="muted">Cote Leboncoin</span><strong>—</strong>
+      <span class="muted">Aucune annonce avec prix exploitable</span></div>
+    </div>`;
+  const links = (stats.ads || ads).filter(ad => ad.url).slice(0, 3).map(ad =>
+    `<div class="quote-row"><a href="${escapeHtml(ad.url)}" target="_blank" rel="noopener">${escapeHtml(ad.title || "Annonce Leboncoin")}</a><strong>${formatEbayPrice(ad.price, "EUR")}</strong></div>`
+  ).join("");
+  return `
+    <div class="ebay-quote-result">
+      <div class="ebay-quote-main">
+        <span class="muted">Cote Leboncoin</span>
+        <strong>${formatEbayPrice(stats.mean, "EUR")}</strong>
+        <span class="muted">${stats.count} annonce(s) retenue(s) sur ${stats.rawCount}</span>
+      </div>
+      <div class="ebay-quote-grid">
+        <div class="quote-stat"><span class="muted">Prix médian</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
+        <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div>
+        <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length - 1], "EUR")}</strong></div>
+        <div class="quote-stat"><span class="muted">Annonces écartées</span><strong>${stats.excludedCount}</strong></div>
+        <div class="quote-stat"><span class="muted">Résultats Leboncoin</span><strong>${stats.total.toLocaleString("fr-FR")}</strong></div>
+      </div>
+      ${links ? `<div class="leboncoin-sample-links"><p class="field-help">Quelques annonces trouvées :</p>${links}</div>` : ""}
+      <p class="field-help">Annonces actuellement en ligne. Les lots sont exclus. À partir de 8 prix, les valeurs extrêmes sont filtrées par la méthode IQR. Les frais de livraison et l’état des objets ne sont pas déduits.</p>
+    </div>`;
 }
 
 function renderEbayMarketCard(label, flag, payload, currency) {
