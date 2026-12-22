@@ -42,3 +42,23 @@
 
 /* Cote Leboncoin */
 #searchLeboncoinApi{margin-top:12px;width:100%}#leboncoinApiResults .quote-row{padding:10px 0;border-bottom:1px solid var(--border,#ddd)}#leboncoinApiResults .quote-row a{color:inherit;font-weight:600;overflow-wrap:anywhere}
+
+
+/* Comparaison côte à côte eBay France / Leboncoin */
+.quote-comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;margin:14px 0}
+.quote-comparison-column{min-width:0}
+.quote-comparison-column h3{font-size:14px;line-height:1.25;margin:0 0 7px;text-align:center}
+.quote-comparison-column .ebay-quote-result{margin-top:0;padding:9px 7px;border-radius:12px;min-width:0}
+.quote-comparison-column .ebay-quote-main{padding:25px 1px 9px}
+.quote-comparison-column .ebay-quote-main strong{font-size:clamp(19px,5vw,25px);overflow-wrap:anywhere}
+.quote-comparison-column .ebay-quote-main .muted{font-size:10px;line-height:1.3}
+.quote-comparison-column .ebay-quote-grid{grid-template-columns:1fr;gap:6px}
+.quote-comparison-column .quote-stat{padding:7px;min-width:0}
+.quote-comparison-column .quote-stat .muted{font-size:10px;line-height:1.2}
+.quote-comparison-column .quote-stat strong{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.quote-comparison-column .quote-row{display:block;font-size:11px;overflow-wrap:anywhere}
+.quote-comparison-column .quote-row strong{display:block;margin-top:3px}
+.quote-comparison-column .field-help{font-size:10px}
+.quote-calculation-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.quote-calculation-actions button{margin:0;min-width:0;padding:11px 8px;font-size:12px;line-height:1.25}
+@media(max-width:340px){.quote-comparison-grid{gap:6px}.quote-comparison-column .ebay-quote-result{padding:7px 5px}.quote-calculation-actions button{font-size:11px}}

@@ -245,6 +245,7 @@ const EBAY_WORKER_URL = "https://cotepop-ebay.geoffray72-belliot.workers.dev";
 const ebayApiButton = document.getElementById("searchEbayApi");
 const ebayApiStatus = document.getElementById("ebayApiStatus");
 const ebayApiResults = document.getElementById("ebayApiResults");
+const ebayFranceResults = document.getElementById("ebayFranceResults");
 
 function euroEbay(value) {
   return Number(value).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
@@ -329,6 +330,7 @@ ebayApiButton.addEventListener("click", async () => {
   ebayApiButton.disabled = true;
   ebayApiStatus.textContent = "Calcul des cotes eBay France, États-Unis et Europe…";
   ebayApiResults.innerHTML = "";
+  ebayFranceResults.innerHTML = "";
   try {
     const endpoint = new URL("/multi-search", EBAY_WORKER_URL);
     endpoint.searchParams.set("q", `${query} -lot -lots`);
@@ -355,8 +357,8 @@ ebayApiButton.addEventListener("click", async () => {
       });
     });
     const europe = { items: europeItems, total: europeTotal };
+    ebayFranceResults.innerHTML = renderEbayMarketCard("France", "🇫🇷", markets.EBAY_FR, "EUR");
     ebayApiResults.innerHTML = `<div class="ebay-quote-results-list">
-      ${renderEbayMarketCard("France", "🇫🇷", markets.EBAY_FR, "EUR")}
       ${renderEbayMarketCard("États-Unis", "🇺🇸", markets.EBAY_US, "USD")}
       ${renderEbayMarketCard("Europe", "🇪🇺", europe, "EUR")}
     </div>`;
