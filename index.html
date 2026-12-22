@@ -59,12 +59,17 @@
             <h3>🟡 Leboncoin</h3>
             <div id="leboncoinApiResults" aria-live="polite"></div>
           </section>
+          <section class="quote-comparison-column">
+            <h3>🟦 Vinted France</h3>
+            <div id="vintedApiResults" aria-live="polite"></div>
+          </section>
         </div>
         <div class="quote-calculation-actions">
           <button type="button" class="primary" id="searchQuotesApi">Calculer les cotes</button>
         </div>
         <p id="ebayApiStatus" class="field-help" role="status">Lance le calcul eBay pour afficher la cote France et les marchés USA/Europe ci-dessous.</p>
         <p id="leboncoinApiStatus" class="field-help" role="status">Lance le calcul Leboncoin pour afficher sa cote à côté d’eBay France.</p>
+        <p id="vintedApiStatus" class="field-help" role="status">La cote Vinted utilise les prix affichés par les vendeurs, sans frais acheteur ni livraison.</p>
         <div id="ebayApiResults" class="quote-rows" aria-live="polite"></div>
       </div>
 

@@ -387,7 +387,58 @@ function renderEbayMarketCard(label, flag, payload, currency) {
     </div>`;
 }
 
-// Un seul bouton lance simultanément les recherches eBay et Leboncoin.
+
+function getVintedStats(payload) {
+  const lotTerms = ["lot", "lots", "bundle", "bundles", "bulk", "konvolut", "konvolute", "lote", "lotes", "lotto", "lotti", "partij", "partijen", "conjunto", "conjuntos", "pacote", "pacotes", "zestaw", "zestawy"];
+  const lotRegex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${lotTerms.join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu");
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  const usable = items.filter(item => item && item.currency === "EUR" && !lotRegex.test(String(item.title || "")) && Number.isFinite(Number(item.price)) && Number(item.price) > 0);
+  const allPrices = usable.map(item => Number(item.price)).sort((a,b) => a-b);
+  if (!allPrices.length) return { count: 0, rawCount: usable.length, excludedCount: items.length, total: Number(payload?.total || 0), prices: [], items: [] };
+  const percentile = (values, p) => {
+    const pos = (values.length - 1) * p, lo = Math.floor(pos), fraction = pos - lo;
+    return values[lo] + (values[Math.min(lo + 1, values.length - 1)] - values[lo]) * fraction;
+  };
+  let prices = allPrices;
+  if (allPrices.length >= 8) {
+    const q1 = percentile(allPrices, .25), q3 = percentile(allPrices, .75), iqr = q3 - q1;
+    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr && price <= q3 + 1.5 * iqr);
+    if (filtered.length) prices = filtered;
+  }
+  const median = prices.length % 2 ? prices[Math.floor(prices.length / 2)] : (prices[prices.length/2-1] + prices[prices.length/2]) / 2;
+  const retained = new Set(prices);
+  return { count: prices.length, rawCount: allPrices.length, excludedCount: items.length - prices.length,
+    total: Number(payload?.total || 0), prices, items: usable.filter(item => retained.has(Number(item.price))),
+    mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median };
+}
+
+function renderVintedQuote(stats) {
+  if (!stats.count) return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>—</strong><span class="muted">Aucune annonce avec prix vendeur exploitable en euros</span></div></div>`;
+  const links = stats.items.filter(item => item.url).slice(0, 3).map(item =>
+    `<div class="quote-row"><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.title || "Annonce Vinted")}</a><strong>${formatEbayPrice(item.price, "EUR")}</strong></div>`
+  ).join("");
+  return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>${formatEbayPrice(stats.mean, "EUR")}</strong><span class="muted">${stats.count} annonce(s) retenue(s) sur ${stats.rawCount}</span></div>
+    <div class="ebay-quote-grid"><div class="quote-stat"><span class="muted">Prix médian</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
+    <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div>
+    <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length-1], "EUR")}</strong></div>
+    <div class="quote-stat"><span class="muted">Annonces écartées</span><strong>${stats.excludedCount}</strong></div>
+    <div class="quote-stat"><span class="muted">Résultats Vinted</span><strong>${stats.total.toLocaleString("fr-FR")}</strong></div></div>
+    ${links ? `<div class="leboncoin-sample-links"><p class="field-help">Quelques annonces trouvées :</p>${links}</div>` : ""}
+    <p class="field-help">Prix affichés par les vendeurs uniquement (hors frais acheteur et livraison). Les lots sont exclus. Filtre IQR appliqué à partir de 8 prix. Annonces actuellement en ligne.</p></div>`;
+}
+
+async function fetchVintedQuote(query) {
+  const endpoint = new URL("/vinted-search", LEBONCOIN_WORKER_URL);
+  endpoint.searchParams.set("q", query);
+  const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
+  const stats = getVintedStats(data);
+  vintedApiResults.innerHTML = renderVintedQuote(stats);
+  vintedApiStatus.textContent = `Vinted : ${stats.count} annonce(s) retenue(s), ${stats.excludedCount} écartée(s). Prix vendeur uniquement.`;
+}
+
+// Un seul bouton lance simultanément les recherches eBay, Leboncoin et Vinted.
 async function fetchEbayQuotes(query) {
   const endpoint = new URL("/multi-search", EBAY_WORKER_URL);
   endpoint.searchParams.set("q", `${query} -lot -lots`);
@@ -441,27 +492,34 @@ quoteApiButton.addEventListener("click", async () => {
   if (!query) {
     ebayApiStatus.textContent = "Saisis un mot-clé avant de calculer les cotes.";
     leboncoinApiStatus.textContent = "";
+    vintedApiStatus.textContent = "";
     return;
   }
   quoteApiButton.disabled = true;
   quoteApiButton.textContent = "Calcul des cotes en cours…";
   ebayApiStatus.textContent = "Recherche eBay France, États-Unis et Europe…";
   leboncoinApiStatus.textContent = "Recherche Leboncoin…";
+  vintedApiStatus.textContent = "Recherche Vinted France…";
   ebayFranceResults.innerHTML = "";
   ebayApiResults.innerHTML = "";
   leboncoinApiResults.innerHTML = "";
+  vintedApiResults.innerHTML = "";
 
-  // Les deux fournisseurs sont interrogés en parallèle : une panne de l'un
-  // n'empêche pas d'afficher le résultat de l'autre.
-  const [ebayResult, leboncoinResult] = await Promise.allSettled([
+  // Les trois fournisseurs sont interrogés en parallèle : une panne de l'un
+  // n'empêche pas d'afficher les résultats des autres.
+  const [ebayResult, leboncoinResult, vintedResult] = await Promise.allSettled([
     fetchEbayQuotes(query),
-    fetchLeboncoinQuote(query)
+    fetchLeboncoinQuote(query),
+    fetchVintedQuote(query)
   ]);
   if (ebayResult.status === "rejected") {
     ebayApiStatus.textContent = `Le calcul eBay a échoué : ${ebayResult.reason?.message || ebayResult.reason}. Vérifie le Worker cotepop-ebay.`;
   }
   if (leboncoinResult.status === "rejected") {
     leboncoinApiStatus.textContent = `Le calcul Leboncoin a échoué : ${leboncoinResult.reason?.message || leboncoinResult.reason}. Vérifie le Worker cotepop-leboncoin et sa clé API.SH.`;
+  }
+  if (vintedResult.status === "rejected") {
+    vintedApiStatus.textContent = `Le calcul Vinted a échoué : ${vintedResult.reason?.message || vintedResult.reason}. Mets à jour le Worker cotepop-leboncoin avec le nouveau code fourni.`;
   }
   quoteApiButton.disabled = false;
   quoteApiButton.textContent = "Calculer les cotes";

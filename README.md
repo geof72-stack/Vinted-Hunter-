@@ -46,3 +46,15 @@ Chaque recherche propose des liens vers Vinted, eBay et Leboncoin. Le lien Lebon
 La page Cotes affiche maintenant trois estimations séparées : France (EBAY_FR), États-Unis (EBAY_US) et Europe en euros (France, Allemagne, Italie, Espagne, Pays-Bas et Belgique). La France est incluse dans l'agrégat européen. Les prix américains restent affichés en USD pour éviter une conversion approximative.
 
 Pour activer cette fonction, le Worker Cloudflare existant doit aussi être remplacé par le fichier `cloudflare-worker-multi-markets.js` fourni à la racine de l'archive. Dans Cloudflare > Workers & Pages > cotepop-ebay > Edit code, remplacer le code par celui du fichier, puis Deploy. Conserver les secrets `EBAY_CLIENT_ID` et `EBAY_CLIENT_SECRET` déjà configurés.
+
+## Mise à jour cote Vinted API.SH
+
+Cette version ajoute une troisième carte « Vinted France » dans l'onglet Cotes. Le calcul Vinted utilise le prix `price` affiché par le vendeur (et non `total_price`), filtre les lots, puis applique le filtre IQR à partir de 8 prix.
+
+### Déploiement
+1. Dans Cloudflare, ouvre le Worker `cotepop-leboncoin`.
+2. Remplace tout le code du Worker par le contenu du fichier `cloudflare-worker-leboncoin.js` fourni à la racine de cette archive, puis clique sur Deploy.
+3. Conserve le secret existant `APISH_API_KEY` : aucune nouvelle clé n'est nécessaire.
+4. Remplace les fichiers du dépôt GitHub Pages par ceux du dossier `Vinted-Hunter--main` de cette archive.
+
+Le Worker expose maintenant `/search` pour Leboncoin et `/vinted-search` pour Vinted. Chaque calcul Vinted appelle API.SH une fois (1 crédit), avec `country=FR`. Le compte API.SH annonce 1 000 crédits gratuits par mois ; vérifie le solde de ton compte.
