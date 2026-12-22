@@ -412,7 +412,10 @@ function renderVintedQuote(stats) {
 
 async function fetchVintedQuote(query) {
   const endpoint = new URL("/vinted-search", LEBONCOIN_WORKER_URL);
+  // Vinted : les marques sont appliquées par leurs identifiants Vinted,
+  // jamais ajoutées aux mots-clés du titre.
   endpoint.searchParams.set("q", query);
+  endpoint.searchParams.set("brand_ids", QUOTE_VINTED_BRAND_IDS.join(","));
   const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
   const data = await response.json();
   if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
@@ -494,7 +497,7 @@ quoteApiButton.addEventListener("click", async () => {
   const [ebayResult, leboncoinResult, vintedResult] = await Promise.allSettled([
     fetchEbayQuotes(query),
     fetchLeboncoinQuote(query),
-    fetchVintedQuote(query)
+    fetchVintedQuote(quoteQuery.value.trim())
   ]);
   if (ebayResult.status === "rejected") {
     ebayApiStatus.textContent = `Le calcul eBay a échoué : ${ebayResult.reason?.message || ebayResult.reason}. Vérifie le Worker cotepop-ebay.`;
