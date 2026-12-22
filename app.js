@@ -338,25 +338,17 @@ function renderLeboncoinQuote(stats, ads = []) {
       <div class="ebay-quote-main"><span class="muted">Cote Leboncoin</span><strong>—</strong>
       <span class="muted">Aucune annonce avec prix exploitable</span></div>
     </div>`;
-  const links = (stats.ads || ads).filter(ad => ad.url).slice(0, 3).map(ad =>
-    `<div class="quote-row"><a href="${escapeHtml(ad.url)}" target="_blank" rel="noopener">${escapeHtml(ad.title || "Annonce Leboncoin")}</a><strong>${formatEbayPrice(ad.price, "EUR")}</strong></div>`
-  ).join("");
   return `
     <div class="ebay-quote-result">
       <div class="ebay-quote-main">
         <span class="muted">Cote Leboncoin</span>
         <strong>${formatEbayPrice(stats.mean, "EUR")}</strong>
-        <span class="muted">${stats.count} annonce(s) retenue(s) sur ${stats.rawCount}</span>
       </div>
       <div class="ebay-quote-grid">
         <div class="quote-stat"><span class="muted">Prix médian</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
         <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div>
         <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length - 1], "EUR")}</strong></div>
-        <div class="quote-stat"><span class="muted">Annonces écartées</span><strong>${stats.excludedCount}</strong></div>
-        <div class="quote-stat"><span class="muted">Résultats Leboncoin</span><strong>${stats.total.toLocaleString("fr-FR")}</strong></div>
       </div>
-      ${links ? `<div class="leboncoin-sample-links"><p class="field-help">Quelques annonces trouvées :</p>${links}</div>` : ""}
-      <p class="field-help">Annonces actuellement en ligne. Les lots sont exclus. À partir de 8 prix, les valeurs extrêmes sont filtrées par la méthode IQR. Les frais de livraison et l’état des objets ne sont pas déduits.</p>
     </div>`;
 }
 
@@ -374,16 +366,12 @@ function renderEbayMarketCard(label, flag, payload, currency) {
       <div class="ebay-quote-main">
         <span class="muted">Cote ${label}</span>
         <strong>${formatEbayPrice(stats.mean, currency)}</strong>
-        <span class="muted">${stats.count} annonce(s) retenue(s) sur ${stats.rawCount}</span>
       </div>
       <div class="ebay-quote-grid">
         <div class="quote-stat"><span class="muted">Prix médian</span><strong>${formatEbayPrice(stats.median, currency)}</strong></div>
         <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], currency)}</strong></div>
         <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length - 1], currency)}</strong></div>
-        <div class="quote-stat"><span class="muted">Annonces écartées</span><strong>${stats.excludedCount}</strong></div>
-        <div class="quote-stat"><span class="muted">Résultats eBay</span><strong>${stats.total.toLocaleString("fr-FR")}</strong></div>
       </div>
-      <p class="field-help">Annonces actuellement en vente. Les lots sont exclus. À partir de 8 prix, les valeurs extrêmes sont filtrées par la méthode IQR (écart interquartile). En dessous de 8 prix, aucun filtrage statistique n’est appliqué. Les frais de livraison et l’état des objets ne sont pas déduits.</p>
     </div>`;
 }
 
@@ -414,17 +402,11 @@ function getVintedStats(payload) {
 
 function renderVintedQuote(stats) {
   if (!stats.count) return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>—</strong><span class="muted">Aucune annonce avec prix vendeur exploitable en euros</span></div></div>`;
-  const links = stats.items.filter(item => item.url).slice(0, 3).map(item =>
-    `<div class="quote-row"><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.title || "Annonce Vinted")}</a><strong>${formatEbayPrice(item.price, "EUR")}</strong></div>`
-  ).join("");
-  return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>${formatEbayPrice(stats.mean, "EUR")}</strong><span class="muted">${stats.count} annonce(s) retenue(s) sur ${stats.rawCount}</span></div>
+  return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>${formatEbayPrice(stats.mean, "EUR")}</strong></div>
     <div class="ebay-quote-grid"><div class="quote-stat"><span class="muted">Prix médian</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
     <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div>
     <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length-1], "EUR")}</strong></div>
-    <div class="quote-stat"><span class="muted">Annonces écartées</span><strong>${stats.excludedCount}</strong></div>
-    <div class="quote-stat"><span class="muted">Résultats Vinted</span><strong>${stats.total.toLocaleString("fr-FR")}</strong></div></div>
-    ${links ? `<div class="leboncoin-sample-links"><p class="field-help">Quelques annonces trouvées :</p>${links}</div>` : ""}
-    <p class="field-help">Prix affichés par les vendeurs uniquement (hors frais acheteur et livraison). Les lots sont exclus. Filtre IQR appliqué à partir de 8 prix. Annonces actuellement en ligne.</p></div>`;
+    </div></div></div>`;
 }
 
 async function fetchVintedQuote(query) {
@@ -465,10 +447,10 @@ async function fetchEbayQuotes(query) {
     });
   });
   const europe = { items: europeItems, total: europeTotal };
-  ebayFranceResults.innerHTML = renderEbayMarketCard("France", "🇫🇷", markets.EBAY_FR, "EUR");
+  ebayFranceResults.innerHTML = renderEbayMarketCard("eBay", "🇫🇷", markets.EBAY_FR, "EUR");
   ebayApiResults.innerHTML = `<div class="ebay-quote-results-list">
-    ${renderEbayMarketCard("États-Unis", "🇺🇸", markets.EBAY_US, "USD")}
-    ${renderEbayMarketCard("Europe", "🇪🇺", europe, "EUR")}
+    ${renderEbayMarketCard("eBay US", "🇺🇸", markets.EBAY_US, "USD")}
+    ${renderEbayMarketCard("eBay EU", "🇪🇺", europe, "EUR")}
   </div>`;
   const frCount = getEbayStats(markets.EBAY_FR, "EUR").count;
   const usCount = getEbayStats(markets.EBAY_US, "USD").count;

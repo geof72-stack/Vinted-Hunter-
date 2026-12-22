@@ -61,3 +61,6 @@
 .quote-calculation-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
 .quote-calculation-actions button{margin:0;min-width:0;padding:13px 10px;font-size:14px;line-height:1.25}
 @media(max-width:340px){.quote-comparison-grid{gap:6px}.quote-comparison-column .ebay-quote-result{padding:7px 5px}.quote-calculation-actions button{font-size:11px}}
+
+/* Affichage épuré des cotes : masquer les messages de statut sous les cartes. */
+#ebayApiStatus, #leboncoinApiStatus, #vintedApiStatus { display: none; }
