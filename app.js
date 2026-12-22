@@ -343,10 +343,9 @@ function renderLeboncoinQuote(stats, ads = []) {
     <div class="ebay-quote-result">
       <div class="ebay-quote-main">
         <span class="muted">Cote Leboncoin</span>
-        <strong>${formatEbayPrice(stats.mean, "EUR")}</strong>
+        <strong>${formatEbayPrice(stats.median, "EUR")}</strong>
       </div>
       <div class="ebay-quote-grid">
-        <div class="quote-stat"><span class="muted">Prix médian</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
         <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div>
         <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length - 1], "EUR")}</strong></div>
       </div>
@@ -366,10 +365,9 @@ function renderEbayMarketCard(label, flag, payload, currency) {
       <div class="ebay-quote-flag-emoji" role="img" aria-label="${label}">${flag}</div>
       <div class="ebay-quote-main">
         <span class="muted">Cote ${label}</span>
-        <strong>${formatEbayPrice(stats.mean, currency)}</strong>
+        <strong>${formatEbayPrice(stats.median, currency)}</strong>
       </div>
       <div class="ebay-quote-grid">
-        <div class="quote-stat"><span class="muted">Prix médian</span><strong>${formatEbayPrice(stats.median, currency)}</strong></div>
         <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], currency)}</strong></div>
         <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length - 1], currency)}</strong></div>
       </div>
@@ -403,8 +401,8 @@ function getVintedStats(payload) {
 
 function renderVintedQuote(stats) {
   if (!stats.count) return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>—</strong><span class="muted">Aucune annonce avec prix vendeur exploitable en euros</span></div></div>`;
-  return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>${formatEbayPrice(stats.mean, "EUR")}</strong></div>
-    <div class="ebay-quote-grid"><div class="quote-stat"><span class="muted">Prix médian</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
+  return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
+    <div class="ebay-quote-grid">
     <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div>
     <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length-1], "EUR")}</strong></div>
     </div></div></div>`;
