@@ -242,7 +242,7 @@ updateQuoteLinks();
 
 // Recherche eBay via le Worker Cloudflare : les identifiants restent côté serveur.
 const EBAY_WORKER_URL = "https://cotepop-ebay.geoffray72-belliot.workers.dev";
-const ebayApiButton = document.getElementById("searchEbayApi");
+const quoteApiButton = document.getElementById("searchQuotesApi");
 const ebayApiStatus = document.getElementById("ebayApiStatus");
 const ebayApiResults = document.getElementById("ebayApiResults");
 const ebayFranceResults = document.getElementById("ebayFranceResults");
@@ -321,110 +321,84 @@ function renderEbayMarketCard(label, flag, payload, currency) {
     </div>`;
 }
 
-ebayApiButton.addEventListener("click", async () => {
+// Un seul bouton lance simultanément les recherches eBay et Leboncoin.
+async function fetchEbayQuotes(query) {
+  const endpoint = new URL("/multi-search", EBAY_WORKER_URL);
+  endpoint.searchParams.set("q", `${query} -lot -lots`);
+  endpoint.searchParams.set("limit", "50");
+  endpoint.searchParams.set("marketplaces", "EBAY_FR,EBAY_US,EBAY_DE,EBAY_IT,EBAY_ES,EBAY_NL,EBAY_BE");
+  const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
+
+  const markets = data.markets || {};
+  const europeanIds = ["EBAY_FR", "EBAY_DE", "EBAY_IT", "EBAY_ES", "EBAY_NL", "EBAY_BE"];
+  const europeItems = [];
+  let europeTotal = 0;
+  const seenEuropeItems = new Set();
+  europeanIds.forEach(id => {
+    const market = markets[id] || {};
+    europeTotal += Number(market.total || 0);
+    (market.items || []).forEach(item => {
+      const uniqueId = item.itemId || item.legacyItemId || `${item.title}|${item.price}|${item.itemWebUrl}`;
+      if (!seenEuropeItems.has(uniqueId)) {
+        seenEuropeItems.add(uniqueId);
+        europeItems.push(item);
+      }
+    });
+  });
+  const europe = { items: europeItems, total: europeTotal };
+  ebayFranceResults.innerHTML = renderEbayMarketCard("France", "🇫🇷", markets.EBAY_FR, "EUR");
+  ebayApiResults.innerHTML = `<div class="ebay-quote-results-list">
+    ${renderEbayMarketCard("États-Unis", "🇺🇸", markets.EBAY_US, "USD")}
+    ${renderEbayMarketCard("Europe", "🇪🇺", europe, "EUR")}
+  </div>`;
+  const frCount = getEbayStats(markets.EBAY_FR, "EUR").count;
+  const usCount = getEbayStats(markets.EBAY_US, "USD").count;
+  const euCount = getEbayStats(europe, "EUR").count;
+  ebayApiStatus.textContent = `eBay : ${frCount} annonce(s) en France, ${usCount} aux États-Unis et ${euCount} en Europe. La France est incluse dans la cote européenne.`;
+}
+
+async function fetchLeboncoinQuote(query) {
+  const endpoint = new URL("/search", LEBONCOIN_WORKER_URL);
+  endpoint.searchParams.set("q", query);
+  const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
+  const stats = getLeboncoinStats(data);
+  leboncoinApiResults.innerHTML = renderLeboncoinQuote(stats, data.ads);
+  leboncoinApiStatus.textContent = `Leboncoin : ${stats.count} annonce(s) retenue(s), ${stats.excludedCount} écartée(s). Filtre IQR appliqué à partir de 8 prix.`;
+}
+
+quoteApiButton.addEventListener("click", async () => {
   const query = quoteSearchText().trim();
   if (!query) {
     ebayApiStatus.textContent = "Saisis un mot-clé avant de calculer les cotes.";
+    leboncoinApiStatus.textContent = "";
     return;
   }
-  ebayApiButton.disabled = true;
-  ebayApiStatus.textContent = "Calcul des cotes eBay France, États-Unis et Europe…";
-  ebayApiResults.innerHTML = "";
+  quoteApiButton.disabled = true;
+  quoteApiButton.textContent = "Calcul des cotes en cours…";
+  ebayApiStatus.textContent = "Recherche eBay France, États-Unis et Europe…";
+  leboncoinApiStatus.textContent = "Recherche Leboncoin…";
   ebayFranceResults.innerHTML = "";
-  try {
-    const endpoint = new URL("/multi-search", EBAY_WORKER_URL);
-    endpoint.searchParams.set("q", `${query} -lot -lots`);
-    endpoint.searchParams.set("limit", "50");
-    endpoint.searchParams.set("marketplaces", "EBAY_FR,EBAY_US,EBAY_DE,EBAY_IT,EBAY_ES,EBAY_NL,EBAY_BE");
-    const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
-
-    const markets = data.markets || {};
-    const europeanIds = ["EBAY_FR", "EBAY_DE", "EBAY_IT", "EBAY_ES", "EBAY_NL", "EBAY_BE"];
-    const europeItems = [];
-    let europeTotal = 0;
-    const seenEuropeItems = new Set();
-    europeanIds.forEach(id => {
-      const market = markets[id] || {};
-      europeTotal += Number(market.total || 0);
-      (market.items || []).forEach(item => {
-        const uniqueId = item.itemId || item.legacyItemId || `${item.title}|${item.price}|${item.itemWebUrl}`;
-        if (!seenEuropeItems.has(uniqueId)) {
-          seenEuropeItems.add(uniqueId);
-          europeItems.push(item);
-        }
-      });
-    });
-    const europe = { items: europeItems, total: europeTotal };
-    ebayFranceResults.innerHTML = renderEbayMarketCard("France", "🇫🇷", markets.EBAY_FR, "EUR");
-    ebayApiResults.innerHTML = `<div class="ebay-quote-results-list">
-      ${renderEbayMarketCard("États-Unis", "🇺🇸", markets.EBAY_US, "USD")}
-      ${renderEbayMarketCard("Europe", "🇪🇺", europe, "EUR")}
-    </div>`;
-    const frCount = getEbayStats(markets.EBAY_FR, "EUR").count;
-    const usCount = getEbayStats(markets.EBAY_US, "USD").count;
-    const euCount = getEbayStats(europe, "EUR").count;
-    ebayApiStatus.textContent = `Cotes calculées pour « ${query} » : ${frCount} annonce(s) en France, ${usCount} aux États-Unis et ${euCount} en Europe. La France est incluse dans la cote européenne. Les lots sont exclus automatiquement.`;
-  } catch (error) {
-    ebayApiStatus.textContent = `Le calcul des cotes eBay a échoué : ${error.message}. Le Worker Cloudflare doit d’abord être mis à jour avec la version multi-marchés.`;
-  } finally {
-    ebayApiButton.disabled = false;
-  }
-});
-
-// Cote Leboncoin via un Worker Cloudflare dédié. La clé API.SH reste côté serveur.
-const LEBONCOIN_WORKER_URL = "https://cotepop-leboncoin.geoffray72-belliot.workers.dev";
-const leboncoinApiButton = document.getElementById("searchLeboncoinApi");
-const leboncoinApiStatus = document.getElementById("leboncoinApiStatus");
-const leboncoinApiResults = document.getElementById("leboncoinApiResults");
-const LBC_LOT_TERMS = ["lot", "lots", "bundle", "bundles", "bulk", "konvolut", "konvolute", "lote", "lotes", "lotto", "lotti", "partij", "partijen", "conjunto", "conjuntos", "pacote", "pacotes", "zestaw", "zestawy"];
-const LBC_LOT_REGEX = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${LBC_LOT_TERMS.join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu");
-function getLeboncoinStats(payload) {
-  const ads = (payload?.ads || []).filter(ad => ad && !LBC_LOT_REGEX.test(String(ad.title || "")));
-  const allPrices = ads.map(ad => Number(ad.price ?? (ad.price_cents != null ? ad.price_cents / 100 : NaN)))
-    .filter(price => Number.isFinite(price) && price > 0).sort((a, b) => a - b);
-  if (!allPrices.length) return { count: 0, rawCount: 0, excludedCount: ads.length, prices: [] };
-  const percentile = (values, p) => {
-    const position = (values.length - 1) * p;
-    const lower = Math.floor(position), fraction = position - lower;
-    return values[lower] + (values[Math.min(lower + 1, values.length - 1)] - values[lower]) * fraction;
-  };
-  let prices = allPrices;
-  if (allPrices.length >= 8) {
-    const q1 = percentile(allPrices, .25), q3 = percentile(allPrices, .75), iqr = q3 - q1;
-    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr && price <= q3 + 1.5 * iqr);
-    if (filtered.length) prices = filtered;
-  }
-  const mid = Math.floor(prices.length / 2);
-  const median = prices.length % 2 ? prices[mid] : (prices[mid - 1] + prices[mid]) / 2;
-  return { count: prices.length, rawCount: allPrices.length, excludedCount: allPrices.length - prices.length,
-    prices, mean: prices.reduce((sum, p) => sum + p, 0) / prices.length, median };
-}
-function renderLeboncoinQuote(stats, ads) {
-  if (!stats.count) return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Leboncoin</span><strong>—</strong><span class="muted">Aucune annonce avec prix exploitable.</span></div></div>`;
-  const euroLbc = value => Number(value).toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
-  const examples = (ads || []).filter(ad => ad.url && ad.title).slice(0, 3).map(ad => `<div class="quote-row"><a href="${escapeHtml(ad.url)}" target="_blank" rel="noopener">${escapeHtml(ad.title)}</a><strong>${euroLbc(ad.price)}</strong></div>`).join("");
-  return `<div class="ebay-quote-result"><div class="ebay-quote-flag-emoji" role="img" aria-label="France">🇫🇷</div><div class="ebay-quote-main"><span class="muted">Cote Leboncoin</span><strong>${euroLbc(stats.mean)}</strong><span class="muted">Moyenne des annonces retenues</span></div><div class="ebay-quote-grid"><div class="quote-stat"><span class="muted">Médiane</span><strong>${euroLbc(stats.median)}</strong></div><div class="quote-stat"><span class="muted">Fourchette</span><strong>${euroLbc(stats.prices[0])} – ${euroLbc(stats.prices[stats.prices.length - 1])}</strong></div><div class="quote-stat"><span class="muted">Annonces retenues</span><strong>${stats.count}</strong></div><div class="quote-stat"><span class="muted">Écartées</span><strong>${stats.excludedCount}</strong></div></div>${examples ? `<div class="quote-rows">${examples}</div>` : ""}</div>`;
-}
-leboncoinApiButton.addEventListener("click", async () => {
-  const query = quoteSearchText().trim();
-  if (!query) { leboncoinApiStatus.textContent = "Saisis un mot-clé avant de calculer la cote."; return; }
-  leboncoinApiButton.disabled = true;
-  leboncoinApiStatus.textContent = "Recherche des annonces Leboncoin…";
+  ebayApiResults.innerHTML = "";
   leboncoinApiResults.innerHTML = "";
-  try {
-    const endpoint = new URL("/search", LEBONCOIN_WORKER_URL);
-    endpoint.searchParams.set("q", query);
-    const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
-    const stats = getLeboncoinStats(data);
-    leboncoinApiResults.innerHTML = renderLeboncoinQuote(stats, data.ads);
-    leboncoinApiStatus.textContent = `Cote calculée pour « ${query} » : ${stats.count} annonce(s) retenue(s), ${stats.excludedCount} écartée(s). Filtre IQR appliqué à partir de 8 prix.`;
-  } catch (error) {
-    leboncoinApiStatus.textContent = `Le calcul Leboncoin a échoué : ${error.message}. Vérifie que le Worker cotepop-leboncoin est déployé et que sa clé API.SH est configurée.`;
-  } finally { leboncoinApiButton.disabled = false; }
+
+  // Les deux fournisseurs sont interrogés en parallèle : une panne de l'un
+  // n'empêche pas d'afficher le résultat de l'autre.
+  const [ebayResult, leboncoinResult] = await Promise.allSettled([
+    fetchEbayQuotes(query),
+    fetchLeboncoinQuote(query)
+  ]);
+  if (ebayResult.status === "rejected") {
+    ebayApiStatus.textContent = `Le calcul eBay a échoué : ${ebayResult.reason?.message || ebayResult.reason}. Vérifie le Worker cotepop-ebay.`;
+  }
+  if (leboncoinResult.status === "rejected") {
+    leboncoinApiStatus.textContent = `Le calcul Leboncoin a échoué : ${leboncoinResult.reason?.message || leboncoinResult.reason}. Vérifie le Worker cotepop-leboncoin et sa clé API.SH.`;
+  }
+  quoteApiButton.disabled = false;
+  quoteApiButton.textContent = "Calculer les cotes";
 });
 
 document.getElementById('clearQuoteSearch').addEventListener('click', () => {
