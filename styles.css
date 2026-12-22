@@ -39,3 +39,6 @@
 .ebay-quote-results-list{display:grid;grid-template-columns:1fr;gap:12px}
 .ebay-quote-flag-emoji{position:absolute;top:13px;left:15px;font-size:25px;line-height:1}
 .ebay-quote-main{padding-top:22px}
+
+/* Cote Leboncoin */
+#searchLeboncoinApi{margin-top:12px;width:100%}#leboncoinApiResults .quote-row{padding:10px 0;border-bottom:1px solid var(--border,#ddd)}#leboncoinApiResults .quote-row a{color:inherit;font-weight:600;overflow-wrap:anywhere}
