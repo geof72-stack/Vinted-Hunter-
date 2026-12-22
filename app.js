@@ -261,13 +261,34 @@ function getEbayStats(payload, currency) {
   const items = (payload?.items || [])
     .filter(item => !/\blots?\b/i.test(String(item?.title || "")))
     .filter(item => item && item.price != null && (!item.currency || item.currency === currency));
-  const prices = items.map(item => Number(String(item.price).replace(",", ".")))
+  const allPrices = items.map(item => Number(String(item.price).replace(",", ".")))
     .filter(price => Number.isFinite(price) && price > 0).sort((a, b) => a - b);
-  if (!prices.length) return { count: 0, total: Number(payload?.total || 0), prices: [] };
+  if (!allPrices.length) return { count: 0, rawCount: 0, excludedCount: 0, total: Number(payload?.total || 0), prices: [] };
+
+  // Quartiles interpolés (méthode IQR) pour neutraliser les prix aberrants.
+  const percentile = (values, p) => {
+    const position = (values.length - 1) * p;
+    const lower = Math.floor(position);
+    const fraction = position - lower;
+    return values[lower] + (values[Math.min(lower + 1, values.length - 1)] - values[lower]) * fraction;
+  };
+  let prices = allPrices;
+  if (allPrices.length >= 8) {
+    const q1 = percentile(allPrices, 0.25);
+    const q3 = percentile(allPrices, 0.75);
+    const iqr = q3 - q1;
+    const lowerBound = q1 - 1.5 * iqr;
+    const upperBound = q3 + 1.5 * iqr;
+    const filtered = allPrices.filter(price => price >= lowerBound && price <= upperBound);
+    // Sécurité : ne jamais produire une cote vide à cause du seul filtre statistique.
+    if (filtered.length) prices = filtered;
+  }
   const middle = Math.floor(prices.length / 2);
   const median = prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2;
   return {
-    count: prices.length, total: Number(payload?.total || 0), prices,
+    count: prices.length, rawCount: allPrices.length,
+    excludedCount: allPrices.length - prices.length,
+    total: Number(payload?.total || 0), prices,
     mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median
   };
 }
@@ -286,15 +307,16 @@ function renderEbayMarketCard(label, flag, payload, currency) {
       <div class="ebay-quote-main">
         <span class="muted">Cote ${label}</span>
         <strong>${formatEbayPrice(stats.mean, currency)}</strong>
-        <span class="muted">${stats.count} annonce(s) individuelle(s) analysée(s)</span>
+        <span class="muted">${stats.count} annonce(s) retenue(s) sur ${stats.rawCount}</span>
       </div>
       <div class="ebay-quote-grid">
         <div class="quote-stat"><span class="muted">Prix médian</span><strong>${formatEbayPrice(stats.median, currency)}</strong></div>
         <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], currency)}</strong></div>
         <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length - 1], currency)}</strong></div>
+        <div class="quote-stat"><span class="muted">Annonces écartées</span><strong>${stats.excludedCount}</strong></div>
         <div class="quote-stat"><span class="muted">Résultats eBay</span><strong>${stats.total.toLocaleString("fr-FR")}</strong></div>
       </div>
-      <p class="field-help">Annonces actuellement en vente. Les lots sont exclus. Les frais de livraison et l’état des objets ne sont pas déduits.</p>
+      <p class="field-help">Annonces actuellement en vente. Les lots sont exclus. À partir de 8 prix, les valeurs extrêmes sont filtrées par la méthode IQR (écart interquartile). En dessous de 8 prix, aucun filtrage statistique n’est appliqué. Les frais de livraison et l’état des objets ne sont pas déduits.</p>
     </div>`;
 }
 
