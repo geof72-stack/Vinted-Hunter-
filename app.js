@@ -347,7 +347,6 @@ function renderLeboncoinQuote(stats, ads = []) {
       </div>
       <div class="ebay-quote-grid">
         <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div>
-        <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length - 1], "EUR")}</strong></div>
       </div>
     </div>`;
 }
@@ -369,7 +368,6 @@ function renderEbayMarketCard(label, flag, payload, currency) {
       </div>
       <div class="ebay-quote-grid">
         <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], currency)}</strong></div>
-        <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length - 1], currency)}</strong></div>
       </div>
     </div>`;
 }
@@ -404,7 +402,6 @@ function renderVintedQuote(stats) {
   return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
     <div class="ebay-quote-grid">
     <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div>
-    <div class="quote-stat"><span class="muted">Prix maximum</span><strong>${formatEbayPrice(stats.prices[stats.prices.length-1], "EUR")}</strong></div>
     </div></div></div>`;
 }
 
