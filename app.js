@@ -244,6 +244,7 @@ updateQuoteLinks();
 const EBAY_WORKER_URL = "https://cotepop-ebay.geoffray72-belliot.workers.dev";
 const LEBONCOIN_WORKER_URL = "https://cotepop-leboncoin.geoffray72-belliot.workers.dev";
 const quoteApiButton = document.getElementById("searchQuotesApi");
+const clearQuoteSearchButton = document.getElementById("clearQuoteSearch");
 const ebayApiStatus = document.getElementById("ebayApiStatus");
 const ebayApiResults = document.getElementById("ebayApiResults");
 const ebayFranceResults = document.getElementById("ebayFranceResults");
@@ -478,6 +479,7 @@ quoteApiButton.addEventListener("click", async () => {
     return;
   }
   quoteApiButton.disabled = true;
+  clearQuoteSearchButton.disabled = true;
   quoteApiButton.textContent = "Calcul des cotes en cours…";
   ebayApiStatus.textContent = "Recherche eBay France, États-Unis et Europe…";
   leboncoinApiStatus.textContent = "Recherche Leboncoin…";
@@ -504,12 +506,22 @@ quoteApiButton.addEventListener("click", async () => {
     vintedApiStatus.textContent = `Le calcul Vinted a échoué : ${vintedResult.reason?.message || vintedResult.reason}. Mets à jour le Worker cotepop-leboncoin avec le nouveau code fourni.`;
   }
   quoteApiButton.disabled = false;
+  clearQuoteSearchButton.disabled = false;
   quoteApiButton.textContent = "Calculer les cotes";
 });
 
-document.getElementById('clearQuoteSearch').addEventListener('click', () => {
+clearQuoteSearchButton.addEventListener('click', () => {
   quoteQuery.value = '';
   updateQuoteLinks();
+
+  // Effacer aussi toutes les cotes et les messages du calcul précédent.
+  ebayFranceResults.innerHTML = '';
+  ebayApiResults.innerHTML = '';
+  leboncoinApiResults.innerHTML = '';
+  vintedApiResults.innerHTML = '';
+  ebayApiStatus.textContent = 'Lance le calcul pour afficher les cotes eBay.';
+  leboncoinApiStatus.textContent = 'Lance le calcul pour afficher la cote Leboncoin.';
+  vintedApiStatus.textContent = 'La cote Vinted utilise les prix affichés par les vendeurs, sans frais acheteur ni livraison.';
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});
