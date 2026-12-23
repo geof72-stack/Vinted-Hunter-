@@ -1,0 +1,106 @@
+(() => {
+  const AUTH_URL = "https://cotepop-auth.geoffray72-belliot.workers.dev";
+  const TOKEN_KEY = "cotepop_session_token";
+  const style = document.createElement("style");
+  style.textContent = `
+    .app{display:none!important}
+    #cotepopAuthGate{max-width:480px;margin:12vh auto 30px;padding:26px 22px;background:#121d30;border:1px solid #34465f;border-radius:20px;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    #cotepopAuthGate h1{font-size:30px;margin:0 0 8px}
+    #cotepopAuthGate p{color:#94a3b8;line-height:1.5}
+    #cotepopAuthGate label{display:block;margin:16px 0 7px;font-size:13px;color:#cbd5e1}
+    #cotepopAuthGate input{width:100%;padding:14px;border-radius:11px;border:1px solid #3a4b64;background:#0b1424;color:white;font-size:16px}
+    #cotepopAuthGate button{width:100%;margin-top:18px;padding:14px;border:0;border-radius:11px;background:#22d3ee;color:#082032;font-size:15px;font-weight:800}
+    #cotepopAuthMessage{margin-top:14px;color:#fca5a5;font-size:13px;overflow-wrap:anywhere}
+    #cotepopAccountBar{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:0 0 14px;color:#cbd5e1;font-size:12px}
+    #cotepopAccountBar button{border:0;border-radius:9px;padding:8px 11px;background:#26364d;color:#fff;font-weight:700}
+  `;
+  document.head.appendChild(style);
+
+  const gate = document.createElement("section");
+  gate.id = "cotepopAuthGate";
+  gate.innerHTML = '<h1>CotePop</h1><p>Connecte-toi pour accéder à tes recherches et à tes cotes.</p><form id="cotepopLoginForm"><label for="cotepopUsername">Identifiant</label><input id="cotepopUsername" name="username" autocomplete="username" required><label for="cotepopPassword">Mot de passe</label><input id="cotepopPassword" name="password" type="password" autocomplete="current-password" required><button type="submit">Se connecter</button></form><div id="cotepopAuthMessage" role="status" aria-live="polite"></div>';
+  document.body.insertBefore(gate, document.querySelector("main.app"));
+
+  const form = gate.querySelector("#cotepopLoginForm");
+  const message = gate.querySelector("#cotepopAuthMessage");
+  let ready = false;
+
+  function revealApp(user) {
+    if (ready) return;
+    ready = true;
+    window.COTEPOP_USER_ID = user.id;
+    gate.remove();
+    style.remove();
+    const bar = document.createElement("div");
+    bar.id = "cotepopAccountBar";
+    const label = document.createElement("span");
+    label.textContent = "Connecté : " + user.username;
+    const logout = document.createElement("button");
+    logout.type = "button";
+    logout.textContent = "Déconnexion";
+    logout.addEventListener("click", async () => {
+      const token = sessionStorage.getItem(TOKEN_KEY);
+      try {
+        await fetch(AUTH_URL + "/logout", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + token }
+        });
+      } catch (_) {}
+      sessionStorage.removeItem(TOKEN_KEY);
+      location.reload();
+    });
+    bar.append(label, logout);
+    const app = document.querySelector("main.app");
+    app.insertBefore(bar, app.firstChild);
+    document.dispatchEvent(new CustomEvent("cotepop-auth-ready", { detail: { user } }));
+  }
+
+  async function getMe(token) {
+    const response = await fetch(AUTH_URL + "/me", {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.user) throw new Error(data.error || "Session invalide.");
+    return data.user;
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = form.querySelector("button");
+    button.disabled = true;
+    button.textContent = "Connexion…";
+    message.textContent = "";
+    try {
+      const response = await fetch(AUTH_URL + "/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: form.elements.username.value.trim(),
+          password: form.elements.password.value
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Connexion impossible.");
+      sessionStorage.setItem(TOKEN_KEY, data.token);
+      const user = await getMe(data.token);
+      revealApp(user);
+    } catch (error) {
+      sessionStorage.removeItem(TOKEN_KEY);
+      message.textContent = error.message || "Connexion impossible.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Se connecter";
+    }
+  });
+
+  (async () => {
+    const token = sessionStorage.getItem(TOKEN_KEY);
+    if (!token) return;
+    try {
+      const user = await getMe(token);
+      revealApp(user);
+    } catch (_) {
+      sessionStorage.removeItem(TOKEN_KEY);
+    }
+  })();
+})();
