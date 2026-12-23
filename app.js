@@ -399,15 +399,14 @@ function formatEbayPrice(value, currency) {
 }
 
 function ebayTitleMatchesAllKeywords(title, query) {
-  // Pour les cotes, ne retenir que les annonces dont le TITRE contient
-  // chacun des mots saisis. eBay peut élargir sa recherche et renvoyer
-  // des annonces qui ne correspondent qu'à une partie des mots-clés.
+  // Filtre commun à eBay France, US et EU : chaque mot saisi doit
+  // apparaître comme mot entier dans le titre de l'annonce.
   const normalize = value => String(value || "")
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("fr");
-  const titleTokens = new Set(normalize(title).match(/[\\p{L}\\p{N}]+/gu) || []);
-  const queryTokens = normalize(query).match(/[\\p{L}\\p{N}]+/gu) || [];
+  const titleTokens = new Set(normalize(title).match(/[\p{L}\p{N}]+/gu) || []);
+  const queryTokens = normalize(query).match(/[\p{L}\p{N}]+/gu) || [];
   const requiredTokens = [...new Set(queryTokens.filter(token => token !== "pop" && token !== "funko"))];
   if (!requiredTokens.length) return true;
   return requiredTokens.every(token => titleTokens.has(token));
