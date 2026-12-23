@@ -395,13 +395,15 @@ function getEbayStats(payload, currency) {
   let prices = allPrices;
   if (allPrices.length >= 8) {
     const q1 = percentile(allPrices, 0.25), q3 = percentile(allPrices, 0.75), iqr = q3 - q1;
-    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr && price <= q3 + 1.5 * iqr);
+    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr);
     if (filtered.length) prices = filtered;
   }
   const middle = Math.floor(prices.length / 2);
   const median = prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2;
+  const retainedPrices = new Set(prices);
+  const retainedItems = items.filter(item => retainedPrices.has(item.numericPrice));
   return { count: prices.length, rawCount: allPrices.length, excludedCount: allPrices.length - prices.length,
-    total: Number(payload?.total || 0), prices, items, mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median };
+    total: Number(payload?.total || 0), prices, items: retainedItems, mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median };
 }
 
 function getLeboncoinStats(payload) {
@@ -422,7 +424,7 @@ function getLeboncoinStats(payload) {
     const q1 = percentile(allPrices, 0.25);
     const q3 = percentile(allPrices, 0.75);
     const iqr = q3 - q1;
-    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr && price <= q3 + 1.5 * iqr);
+    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr);
     if (filtered.length) prices = filtered;
   }
   const middle = Math.floor(prices.length / 2);
@@ -524,7 +526,7 @@ function getVintedStats(payload) {
   let prices = allPrices;
   if (allPrices.length >= 8) {
     const q1 = percentile(allPrices, .25), q3 = percentile(allPrices, .75), iqr = q3 - q1;
-    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr && price <= q3 + 1.5 * iqr);
+    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr);
     if (filtered.length) prices = filtered;
   }
   const median = prices.length % 2 ? prices[Math.floor(prices.length / 2)] : (prices[prices.length/2-1] + prices[prices.length/2]) / 2;
