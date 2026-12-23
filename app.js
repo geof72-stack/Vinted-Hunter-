@@ -507,6 +507,7 @@ function renderEbayMarketCard(label, flag, payload, currency) {
       <div class="ebay-quote-grid">
         <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], currency)}</strong></div>
       </div>
+      <span class="muted">${stats.count} annonce(s) retenue(s) · ${stats.excludedCount} prix bas écarté(s) par le filtre IQR</span>
       ${renderListingToggle(stats.items, currency)}
     </div>`;
 }
