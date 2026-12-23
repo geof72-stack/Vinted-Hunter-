@@ -42,7 +42,6 @@
     <section id="quotesPanel" hidden>
       <div class="section-head"><div><h2>Estimer une cote</h2><p class="muted">Compare les prix des annonces eBay France et Leboncoin, puis consulte les autres marchés eBay.</p></div></div>
       <div class="quote-card">
-        <button type="button" class="secondary quote-clear-all" id="clearQuoteSearch">Effacer la recherche</button>
         <section class="photo-estimator" aria-label="Estimation par photo">
           <h3>Estimation par photo</h3>
           <p class="muted">Photographie un objet ou choisis une image : l'IA l'identifie et prépare les mots-clés pour rechercher son prix. La photo est envoyée à OpenAI pour analyse et n'est pas enregistrée par CotePop.</p>
@@ -73,6 +72,7 @@
           <section class="quote-comparison-column">
             <div id="vintedApiResults" aria-live="polite"></div>
           </section>
+          <button type="button" class="secondary quote-clear-all quote-clear-grid" id="clearQuoteSearch">Effacer la recherche</button>
         </div>
         <div class="quote-calculation-actions">
           <button type="button" class="primary" id="searchQuotesApi">Calculer les cotes</button>
