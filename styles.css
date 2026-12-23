@@ -64,3 +64,23 @@
 
 /* Affichage épuré des cotes : masquer les messages de statut sous les cartes. */
 #ebayApiStatus, #leboncoinApiStatus, #vintedApiStatus { display: none; }
+
+/* Identité visuelle des plateformes dans les cotes */
+.quote-comparison-column:nth-child(1) h3 { color: #4f9cf9; }
+.quote-comparison-column:nth-child(2) h3 { color: #ff7b3d; }
+.quote-comparison-column:nth-child(3) h3 { color: #35c58b; }
+#ebayFranceResults .ebay-quote-main strong { color: #4f9cf9; }
+#leboncoinApiResults .ebay-quote-main strong { color: #ff7b3d; }
+#vintedApiResults .ebay-quote-main strong { color: #35c58b; }
+.quote-platforms .ebay-link { background: #3478d4; color: #fff; }
+.quote-platforms .vinted-link { background: #239b69; color: #fff; }
+.quote-platforms .leboncoin-link { background: #ff7b3d; color: #1b120d; }
+.listing-toggle { margin-top: 12px; }
+.listing-toggle-btn { display:flex; align-items:center; gap:8px; width:100%; padding:10px 2px 2px; border:0; background:transparent; color:#f1f5f9; font:inherit; font-weight:750; text-align:left; cursor:pointer; }
+.listing-toggle-btn span { font-size:20px; line-height:1; }
+.listing-list { display:grid; gap:0; margin-top:8px; }
+.listing-list[hidden] { display:none; }
+.listing-item { display:grid; grid-template-columns:minmax(0,1fr) auto 18px; align-items:center; gap:9px; padding:11px 2px; border-top:1px solid #2a3a52; color:#e2e8f0; text-decoration:none; }
+.listing-item-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+.listing-item strong { font-size:14px; white-space:nowrap; }
+.listing-item-open { color:#94a3b8; font-size:18px; }
