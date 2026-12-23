@@ -11,6 +11,9 @@
     #cotepopAuthGate input{width:100%;padding:14px;border-radius:11px;border:1px solid #3a4b64;background:#0b1424;color:white;font-size:16px}
     #cotepopAuthGate button{width:100%;margin-top:18px;padding:14px;border:0;border-radius:11px;background:#22d3ee;color:#082032;font-size:15px;font-weight:800}
     #cotepopAuthMessage{margin-top:14px;color:#fca5a5;font-size:13px;overflow-wrap:anywhere}
+    #cotepopAuthGate .cotepop-login-brand{margin:30px auto 0;text-align:center}
+    #cotepopAuthGate .cotepop-login-brand img{display:block;width:170px;max-width:70%;height:auto;object-fit:contain;margin:0 auto 12px;filter:drop-shadow(0 0 12px rgba(139,92,246,.28))}
+    #cotepopAuthGate .cotepop-login-brand div{font-size:12px;letter-spacing:.5px;color:#8292a8}
     #cotepopAccountBar{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:0 0 14px;color:#cbd5e1;font-size:12px}
     #cotepopAccountBar button{border:0;border-radius:9px;padding:8px 11px;background:#26364d;color:#fff;font-weight:700}
   `;
@@ -18,7 +21,7 @@
 
   const gate = document.createElement("section");
   gate.id = "cotepopAuthGate";
-  gate.innerHTML = '<h1>CotePop</h1><p>Connecte-toi pour accéder à tes recherches et à tes cotes.</p><form id="cotepopLoginForm"><label for="cotepopUsername">Identifiant</label><input id="cotepopUsername" name="username" autocomplete="username" required><label for="cotepopPassword">Mot de passe</label><input id="cotepopPassword" name="password" type="password" autocomplete="current-password" required><button type="submit">Se connecter</button></form><div id="cotepopAuthMessage" role="status" aria-live="polite"></div>';
+  gate.innerHTML = '<h1>CotePop</h1><p>Connecte-toi pour accéder à tes recherches et à tes cotes.</p><form id="cotepopLoginForm"><label for="cotepopUsername">Identifiant</label><input id="cotepopUsername" name="username" autocomplete="username" required><label for="cotepopPassword">Mot de passe</label><input id="cotepopPassword" name="password" type="password" autocomplete="current-password" required><button type="submit">Se connecter</button></form><div id="cotepopAuthMessage" role="status" aria-live="polite"></div><div class="cotepop-login-brand"><img src="icons/cotepop-brand.png" alt="Logo CotePop"><div>© Geof_72</div></div>';
   document.body.insertBefore(gate, document.querySelector("main.app"));
 
   const form = gate.querySelector("#cotepopLoginForm");
