@@ -222,6 +222,24 @@ const quoteQuery = document.getElementById("quoteQuery");
 const QUOTE_BRAND_NAMES = ["Funko", "Funko Pop"];
 const QUOTE_VINTED_BRAND_IDS = ["295656", "15436642"];
 let photoGenericSearch = false;
+
+// Nettoyage automatique des mots-clés fournis par l'IA photo.
+// On retire les catégories/génériques de la figurine, mais on conserve
+// le personnage, la licence et le numéro de référence.
+function cleanPhotoSearchQuery(value) {
+  const original = String(value || "").replace(/[\u00A0\s]+/g, " ").trim();
+  let cleaned = original
+    .replace(/\bfunko\s*pop\b/gi, " ")
+    .replace(/\bfunko\b/gi, " ")
+    .replace(/\banimation\b/gi, " ")
+    .replace(/\blimited\s+edition\b/gi, " ")
+    .replace(/[·•|—–,:;]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s\-–—]+|[\s\-–—]+$/g, "")
+    .trim();
+  return cleaned || original;
+}
+
 function quoteSearchText() {
   const terms = photoGenericSearch ? [quoteQuery.value] : [...QUOTE_BRAND_NAMES, quoteQuery.value];
   return vintedSearchTerms(terms.filter(Boolean).join(' '));
@@ -312,7 +330,7 @@ photoAnalyzeButton.addEventListener("click", async () => {
     if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
     if (!data.search_query) throw new Error("L'IA n'a pas trouvé de mots-clés fiables. Essaie une photo plus nette.");
     photoGenericSearch = true;
-    quoteQuery.value = data.search_query;
+    quoteQuery.value = cleanPhotoSearchQuery(data.search_query);
     updateQuoteLinks();
     const confidence = Number.isFinite(Number(data.confidence)) ? Math.round(Number(data.confidence) * 100) : null;
     const details = [data.brand, data.model, data.reference].filter(Boolean).join(" · ");
