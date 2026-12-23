@@ -379,10 +379,10 @@ function formatEbayPrice(value, currency) {
 
 function getEbayStats(payload, currency) {
   // Pour les recherches NYCC/SDCC, écarter les annonces contenant « shared ».
-  const isComicConSearch = /\\b(?:NYCC|SDCC)\\b/i.test(String(quoteQuery.value || ""));
+  const isComicConSearch = /\b(?:NYCC|SDCC)\b/i.test(String(quoteQuery.value || ""));
   const items = (payload?.items || [])
     .filter(item => !/\\blots?\\b/i.test(String(item?.title || "")))
-    .filter(item => !isComicConSearch || !/\\bshared\\b/i.test(String(item?.title || "")))
+    .filter(item => !isComicConSearch || !/\bshared\b/i.test(String(item?.title || "")))
     .filter(item => item && item.price != null && (!item.currency || item.currency === currency))
     .map(item => ({...item, numericPrice: Number(String(item.price).replace(",", "."))}))
     .filter(item => Number.isFinite(item.numericPrice) && item.numericPrice > 0)
