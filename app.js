@@ -237,7 +237,8 @@ function cleanPhotoSearchQuery(value) {
     .replace(/\bfunko\s*pop\b/gi, " ")
     .replace(/\bfunko\b/gi, " ")
     .replace(/\banimation\b/gi, " ")
-    // Garder les mentions d'édition utiles (Limited Edition, Exclusive, etc.).
+    // Retirer également Limited Edition des mots-clés de recherche.
+    .replace(/\blimited\s+edition\b/gi, " ")
     .replace(/[·•|—–,:;]+/g, " ")
     .replace(/\s+/g, " ")
     .replace(/^[\s\-–—]+|[\s\-–—]+$/g, "")
