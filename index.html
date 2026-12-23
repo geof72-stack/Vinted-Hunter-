@@ -43,6 +43,19 @@
       <div class="section-head"><div><h2>Estimer une cote</h2><p class="muted">Compare les prix des annonces eBay France et Leboncoin, puis consulte les autres marchés eBay.</p></div></div>
       <div class="quote-card">
         <button type="button" class="secondary quote-clear-all" id="clearQuoteSearch">Effacer la recherche</button>
+        <section class="photo-estimator" aria-label="Estimation par photo">
+          <h3>Estimation par photo</h3>
+          <p class="muted">Photographie un objet ou choisis une image : l'IA l'identifie et prépare les mots-clés pour rechercher son prix.</p>
+          <div class="photo-actions">
+            <button type="button" class="secondary" id="takePhotoButton">📷 Photographier</button>
+            <button type="button" class="secondary" id="choosePhotoButton">🖼️ Galerie</button>
+          </div>
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+          <input id="photoInput" type="file" accept="image/*" hidden>
+          <img id="photoPreview" alt="Aperçu de la photo sélectionnée" hidden>
+          <button type="button" class="primary photo-analyze" id="photoAnalyzeButton" disabled>Identifier l'objet</button>
+          <p id="photoStatus" class="field-help" role="status" aria-live="polite"></p>
+        </section>
         <label for="quoteQuery">Mots-clés, modèle ou référence</label>
         <input id="quoteQuery" maxlength="140" placeholder="Ex. Zoro 3500">
         <div class="quote-platforms">
