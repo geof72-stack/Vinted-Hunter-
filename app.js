@@ -400,7 +400,7 @@ function ebayTitleMatchesRequestedReferenceAndConvention(title, query) {
     { code: "CCXP", pattern: /\b(?:CCXP|Exclusivo\s+CCXP|Edici[oó]n\s+CCXP)\b/i },
     { code: "MANILA", pattern: /\b(?:MANILA|Super\s+Manila\s+Comic\s+Con)\b/i }
   ];
-  const convention = conventionRules.find(rule => new RegExp(`\\\\b${rule.code}\\\\b`, "i").test(cleanQuery) || rule.pattern.test(cleanQuery));
+  const convention = conventionRules.find(rule => new RegExp("\\b" + rule.code + "\\b", "i").test(cleanQuery) || rule.pattern.test(cleanQuery));
   // N'appliquer cette vérification stricte que si la recherche contient
   // à la fois un numéro de figurine et un code de convention connu.
   if (!reference || !convention) return true;
