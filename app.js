@@ -262,13 +262,13 @@ function formatEbayPrice(value, currency) {
 
 function getEbayStats(payload, currency) {
   const items = (payload?.items || [])
-    .filter(item => !/\blots?\b/i.test(String(item?.title || "")))
-    .filter(item => item && item.price != null && (!item.currency || item.currency === currency));
-  const allPrices = items.map(item => Number(String(item.price).replace(",", ".")))
-    .filter(price => Number.isFinite(price) && price > 0).sort((a, b) => a - b);
-  if (!allPrices.length) return { count: 0, rawCount: 0, excludedCount: 0, total: Number(payload?.total || 0), prices: [] };
-
-  // Quartiles interpolés (méthode IQR) pour neutraliser les prix aberrants.
+    .filter(item => !/\\blots?\\b/i.test(String(item?.title || "")))
+    .filter(item => item && item.price != null && (!item.currency || item.currency === currency))
+    .map(item => ({...item, numericPrice: Number(String(item.price).replace(",", "."))}))
+    .filter(item => Number.isFinite(item.numericPrice) && item.numericPrice > 0)
+    .sort((a, b) => a.numericPrice - b.numericPrice);
+  const allPrices = items.map(item => item.numericPrice);
+  if (!allPrices.length) return { count: 0, rawCount: 0, excludedCount: 0, total: Number(payload?.total || 0), prices: [], items: [] };
   const percentile = (values, p) => {
     const position = (values.length - 1) * p;
     const lower = Math.floor(position);
@@ -277,23 +277,14 @@ function getEbayStats(payload, currency) {
   };
   let prices = allPrices;
   if (allPrices.length >= 8) {
-    const q1 = percentile(allPrices, 0.25);
-    const q3 = percentile(allPrices, 0.75);
-    const iqr = q3 - q1;
-    const lowerBound = q1 - 1.5 * iqr;
-    const upperBound = q3 + 1.5 * iqr;
-    const filtered = allPrices.filter(price => price >= lowerBound && price <= upperBound);
-    // Sécurité : ne jamais produire une cote vide à cause du seul filtre statistique.
+    const q1 = percentile(allPrices, 0.25), q3 = percentile(allPrices, 0.75), iqr = q3 - q1;
+    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr && price <= q3 + 1.5 * iqr);
     if (filtered.length) prices = filtered;
   }
   const middle = Math.floor(prices.length / 2);
   const median = prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2;
-  return {
-    count: prices.length, rawCount: allPrices.length,
-    excludedCount: allPrices.length - prices.length,
-    total: Number(payload?.total || 0), prices,
-    mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median
-  };
+  return { count: prices.length, rawCount: allPrices.length, excludedCount: allPrices.length - prices.length,
+    total: Number(payload?.total || 0), prices, items, mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median };
 }
 
 function getLeboncoinStats(payload) {
@@ -333,21 +324,47 @@ function getLeboncoinStats(payload) {
   };
 }
 
+function renderListingToggle(items, currency = "EUR") {
+  const rows = (Array.isArray(items) ? items : []).map(item => {
+    const price = Number(String(item?.numericPrice ?? item?.price ?? "").replace(",", "."));
+    const url = item?.itemWebUrl || item?.url || item?.item_url || item?.link || "";
+    return { title: String(item?.title || "Annonce sans titre"), price, url };
+  }).filter(item => Number.isFinite(item.price) && item.price > 0 &&
+    (String(item.url).startsWith("https://") || String(item.url).startsWith("http://")))
+    .sort((a, b) => a.price - b.price).slice(0, 5);
+  if (!rows.length) return "";
+  return `<div class="listing-toggle">
+    <button type="button" class="listing-toggle-btn" aria-expanded="false">Voir les annonces relevées <span aria-hidden="true">⌄</span></button>
+    <div class="listing-list" hidden>
+      ${rows.map(item => `<a class="listing-item" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
+        <span class="listing-item-title">${escapeHtml(item.title)}</span>
+        <strong>${formatEbayPrice(item.price, currency)}</strong><span class="listing-item-open" aria-hidden="true">↗</span>
+      </a>`).join("")}
+    </div>
+  </div>`;
+}
+const quoteComparisonGrid = document.querySelector(".quote-comparison-grid");
+quoteComparisonGrid?.addEventListener("click", event => {
+  const button = event.target.closest(".listing-toggle-btn");
+  if (!button) return;
+  const list = button.nextElementSibling;
+  const expanded = button.getAttribute("aria-expanded") === "true";
+  button.setAttribute("aria-expanded", String(!expanded));
+  list.hidden = expanded;
+  button.innerHTML = expanded
+    ? 'Voir les annonces relevées <span aria-hidden="true">⌄</span>'
+    : 'Masquer les annonces <span aria-hidden="true">⌃</span>';
+});
+
 function renderLeboncoinQuote(stats, ads = []) {
   if (!stats.count) return `
-    <div class="ebay-quote-result">
-      <div class="ebay-quote-main"><span class="muted">Cote Leboncoin</span><strong>—</strong>
-      <span class="muted">Aucune annonce avec prix exploitable</span></div>
-    </div>`;
+    <div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Leboncoin</span><strong>—</strong>
+    <span class="muted">Aucune annonce avec prix exploitable</span></div></div>`;
   return `
     <div class="ebay-quote-result">
-      <div class="ebay-quote-main">
-        <span class="muted">Cote Leboncoin</span>
-        <strong>${formatEbayPrice(stats.median, "EUR")}</strong>
-      </div>
-      <div class="ebay-quote-grid">
-        <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div>
-      </div>
+      <div class="ebay-quote-main"><span class="muted">Cote Leboncoin</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
+      <div class="ebay-quote-grid"><div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div></div>
+      ${renderListingToggle(stats.ads || ads, "EUR")}
     </div>`;
 }
 
@@ -369,6 +386,7 @@ function renderEbayMarketCard(label, flag, payload, currency) {
       <div class="ebay-quote-grid">
         <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], currency)}</strong></div>
       </div>
+      ${renderListingToggle(stats.items, currency)}
     </div>`;
 }
 
@@ -400,9 +418,9 @@ function getVintedStats(payload) {
 function renderVintedQuote(stats) {
   if (!stats.count) return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>—</strong><span class="muted">Aucune annonce avec prix vendeur exploitable en euros</span></div></div>`;
   return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
-    <div class="ebay-quote-grid">
-    <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div>
-    </div></div></div>`;
+    <div class="ebay-quote-grid"><div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], "EUR")}</strong></div></div>
+    ${renderListingToggle(stats.items, "EUR")}
+  </div>`;
 }
 
 async function fetchVintedQuote(query) {
