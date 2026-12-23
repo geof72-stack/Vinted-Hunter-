@@ -37,11 +37,30 @@
     style.remove();
     const bar = document.createElement("div");
     bar.id = "cotepopAccountBar";
+    // Styles inline prioritaires pour éviter toute règle CSS globale qui remettrait
+    // le bouton sur la même ligne que l'identifiant.
+    bar.style.setProperty("display", "flex", "important");
+    bar.style.setProperty("flex-direction", "column", "important");
+    bar.style.setProperty("align-items", "flex-start", "important");
+    bar.style.setProperty("justify-content", "flex-start", "important");
+    bar.style.setProperty("gap", "10px", "important");
+    bar.style.setProperty("width", "100%", "important");
+    bar.style.setProperty("margin", "0 0 16px", "important");
     const label = document.createElement("span");
+    label.style.setProperty("display", "block", "important");
     label.textContent = "Connecté : " + user.username;
     const logout = document.createElement("button");
     logout.type = "button";
     logout.textContent = "Déconnexion";
+    logout.style.setProperty("display", "block", "important");
+    logout.style.setProperty("width", "auto", "important");
+    logout.style.setProperty("margin", "0", "important");
+    logout.style.setProperty("padding", "9px 16px", "important");
+    logout.style.setProperty("border", "0", "important");
+    logout.style.setProperty("border-radius", "9px", "important");
+    logout.style.setProperty("background", "#dc2626", "important");
+    logout.style.setProperty("color", "#ffffff", "important");
+    logout.style.setProperty("font-weight", "700", "important");
     logout.addEventListener("click", async () => {
       const token = sessionStorage.getItem(TOKEN_KEY);
       try {
