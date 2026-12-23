@@ -378,8 +378,11 @@ function formatEbayPrice(value, currency) {
 }
 
 function getEbayStats(payload, currency) {
+  // Pour les recherches NYCC/SDCC, écarter les annonces contenant « shared ».
+  const isComicConSearch = /\\b(?:NYCC|SDCC)\\b/i.test(String(quoteQuery.value || ""));
   const items = (payload?.items || [])
     .filter(item => !/\\blots?\\b/i.test(String(item?.title || "")))
+    .filter(item => !isComicConSearch || !/\\bshared\\b/i.test(String(item?.title || "")))
     .filter(item => item && item.price != null && (!item.currency || item.currency === currency))
     .map(item => ({...item, numericPrice: Number(String(item.price).replace(",", "."))}))
     .filter(item => Number.isFinite(item.numericPrice) && item.numericPrice > 0)
@@ -507,7 +510,6 @@ function renderEbayMarketCard(label, flag, payload, currency) {
       <div class="ebay-quote-grid">
         <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], currency)}</strong></div>
       </div>
-      <span class="muted">${stats.count} annonce(s) retenue(s) · ${stats.excludedCount} prix bas écarté(s) par le filtre IQR</span>
       ${renderListingToggle(stats.items, currency)}
     </div>`;
 }
@@ -593,10 +595,7 @@ async function fetchEbayQuotes(query) {
     ${renderEbayMarketCard("eBay US", "🇺🇸", markets.EBAY_US, "USD")}
     ${renderEbayMarketCard("eBay EU", "🇪🇺", europe, "EUR")}
   </div>`;
-  const frCount = getEbayStats(markets.EBAY_FR, "EUR").count;
-  const usCount = getEbayStats(markets.EBAY_US, "USD").count;
-  const euCount = getEbayStats(europe, "EUR").count;
-  ebayApiStatus.textContent = `eBay : ${frCount} annonce(s) en France, ${usCount} aux États-Unis et ${euCount} en Europe. La France est incluse dans la cote européenne.`;
+  ebayApiStatus.textContent = "Calcul des cotes eBay terminé. La France est incluse dans la cote européenne.";
 }
 
 async function fetchLeboncoinQuote(query) {
