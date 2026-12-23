@@ -95,3 +95,5 @@
 .photo-analyze{width:100%;margin-top:10px}
 .photo-analyze:disabled{opacity:.45;cursor:not-allowed}
 #photoStatus{overflow-wrap:anywhere}
+
+.photo-estimator img[hidden]{display:none}
