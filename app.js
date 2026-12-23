@@ -221,13 +221,15 @@ const quoteQuery = document.getElementById("quoteQuery");
 // en arrière-plan : les cases ne sont pas affichées à l’utilisateur.
 const QUOTE_BRAND_NAMES = ["Funko", "Funko Pop"];
 const QUOTE_VINTED_BRAND_IDS = ["295656", "15436642"];
+let photoGenericSearch = false;
 function quoteSearchText() {
-  return vintedSearchTerms([...QUOTE_BRAND_NAMES, quoteQuery.value].filter(Boolean).join(' '));
+  const terms = photoGenericSearch ? [quoteQuery.value] : [...QUOTE_BRAND_NAMES, quoteQuery.value];
+  return vintedSearchTerms(terms.filter(Boolean).join(' '));
 }
 function updateQuoteLinks() {
   const q = quoteSearchText();
   const query = normalizeQueryTerms(q);
-  const vintedHref = vintedQueryUrl(quoteQuery.value, 0, 0, QUOTE_VINTED_BRAND_IDS);
+  const vintedHref = vintedQueryUrl(quoteQuery.value, 0, 0, photoGenericSearch ? [] : QUOTE_VINTED_BRAND_IDS);
   const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", query); e.searchParams.set("_sop", "10");
   const l = new URL("https://www.leboncoin.fr/recherche"); l.searchParams.set("text", query);
   document.getElementById("quoteVinted").href = vintedHref;
@@ -239,6 +241,90 @@ function updateQuoteLinks() {
 // libres pendant la frappe, y compris l'espace en fin de saisie.
 quoteQuery.addEventListener("input", updateQuoteLinks);
 updateQuoteLinks();
+
+
+// Estimation par photo avec IA visuelle OpenAI via un Worker Cloudflare sécurisé.
+const VISION_WORKER_URL = "https://cotepop-vision.geoffray72-belliot.workers.dev";
+const photoInput = document.getElementById("photoInput");
+const cameraInput = document.getElementById("cameraInput");
+const photoPreview = document.getElementById("photoPreview");
+const photoAnalyzeButton = document.getElementById("photoAnalyzeButton");
+const photoStatus = document.getElementById("photoStatus");
+let selectedPhoto = null;
+
+document.getElementById("choosePhotoButton").addEventListener("click", () => photoInput.click());
+document.getElementById("takePhotoButton").addEventListener("click", () => cameraInput.click());
+
+function readAndResizePhoto(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) return reject(new Error("Choisis une image valide."));
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Impossible de lire cette photo."));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("Le format de cette photo n'est pas reconnu."));
+      image.onload = () => {
+        const maxSide = 1400;
+        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext("2d");
+        if (!context) return reject(new Error("Préparation de la photo impossible."));
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function setSelectedPhoto(file) {
+  selectedPhoto = file || null;
+  photoPreview.hidden = !selectedPhoto;
+  photoAnalyzeButton.disabled = !selectedPhoto;
+  photoStatus.textContent = selectedPhoto ? "Photo prête. Tu peux lancer l'identification." : "";
+  if (selectedPhoto) {
+    const previewUrl = URL.createObjectURL(selectedPhoto);
+    photoPreview.onload = () => URL.revokeObjectURL(previewUrl);
+    photoPreview.src = previewUrl;
+  } else {
+    photoPreview.removeAttribute("src");
+  }
+}
+photoInput.addEventListener("change", () => setSelectedPhoto(photoInput.files?.[0]));
+cameraInput.addEventListener("change", () => setSelectedPhoto(cameraInput.files?.[0]));
+
+photoAnalyzeButton.addEventListener("click", async () => {
+  if (!selectedPhoto) return;
+  photoAnalyzeButton.disabled = true;
+  photoAnalyzeButton.textContent = "Identification en cours…";
+  photoStatus.textContent = "L'IA examine la photo et prépare des mots-clés de recherche…";
+  try {
+    const imageData = await readAndResizePhoto(selectedPhoto);
+    const response = await fetch(`${VISION_WORKER_URL}/identify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ image: imageData })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
+    if (!data.search_query) throw new Error("L'IA n'a pas trouvé de mots-clés fiables. Essaie une photo plus nette.");
+    photoGenericSearch = true;
+    quoteQuery.value = data.search_query;
+    updateQuoteLinks();
+    const confidence = Number.isFinite(Number(data.confidence)) ? Math.round(Number(data.confidence) * 100) : null;
+    const details = [data.brand, data.model, data.reference].filter(Boolean).join(" · ");
+    photoStatus.textContent = `Objet identifié : ${data.item_name || details || data.search_query}${details && data.item_name ? " — " + details : ""}. ${confidence === null ? "" : "Confiance estimée : " + confidence + "%. " }Vérifie les mots-clés puis appuie sur « Calculer les cotes ».`;
+    quoteQuery.focus();
+  } catch (error) {
+    photoStatus.textContent = `Identification impossible : ${error.message}. Vérifie que le Worker cotepop-vision est déployé et que sa clé OPENAI_API_KEY est configurée.`;
+  } finally {
+    photoAnalyzeButton.disabled = !selectedPhoto;
+    photoAnalyzeButton.textContent = "Identifier l'objet";
+  }
+});
 
 // Recherche eBay via le Worker Cloudflare : les identifiants restent côté serveur.
 const EBAY_WORKER_URL = "https://cotepop-ebay.geoffray72-belliot.workers.dev";
@@ -430,7 +516,7 @@ async function fetchVintedQuote(query) {
   // Vinted : les marques sont appliquées par leurs identifiants Vinted,
   // jamais ajoutées aux mots-clés du titre.
   endpoint.searchParams.set("q", query);
-  endpoint.searchParams.set("brand_ids", QUOTE_VINTED_BRAND_IDS.join(","));
+  if (!photoGenericSearch) endpoint.searchParams.set("brand_ids", QUOTE_VINTED_BRAND_IDS.join(","));
   const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
   const data = await response.json();
   if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
@@ -530,6 +616,12 @@ quoteApiButton.addEventListener("click", async () => {
 
 clearQuoteSearchButton.addEventListener('click', () => {
   quoteQuery.value = '';
+  photoGenericSearch = false;
+  selectedPhoto = null;
+  photoInput.value = '';
+  cameraInput.value = '';
+  setSelectedPhoto(null);
+  photoStatus.textContent = '';
   updateQuoteLinks();
 
   // Effacer aussi toutes les cotes et les messages du calcul précédent.
