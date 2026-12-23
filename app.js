@@ -561,7 +561,10 @@ async function fetchVintedQuote(query) {
 // Un seul bouton lance simultanément les recherches eBay, Leboncoin et Vinted.
 async function fetchEbayQuotes(query) {
   const endpoint = new URL("/multi-search", EBAY_WORKER_URL);
-  endpoint.searchParams.set("q", `${query} -lot -lots`);
+  // Même requête pour eBay France, US et Europe : « Pop » + mots-clés.
+  // On la reconstruit ici explicitement pour ne pas dépendre du filtre Vinted.
+  const ebayQuery = normalizeQueryTerms(["Pop", quoteQuery.value].filter(Boolean).join(" "));
+  endpoint.searchParams.set("q", `${ebayQuery} -lot -lots`);
   endpoint.searchParams.set("limit", "50");
   endpoint.searchParams.set("marketplaces", "EBAY_FR,EBAY_US,EBAY_DE,EBAY_IT,EBAY_ES,EBAY_NL,EBAY_BE");
   const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
