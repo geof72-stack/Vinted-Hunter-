@@ -343,11 +343,13 @@ function renderListingToggle(items, currency = "EUR") {
     </div>
   </div>`;
 }
-const quoteComparisonGrid = document.querySelector(".quote-comparison-grid");
-quoteComparisonGrid?.addEventListener("click", event => {
+// Délégation au document : les cartes eBay US/EU sont rendues hors de
+// .quote-comparison-grid, dans #ebayApiResults.
+document.addEventListener("click", event => {
   const button = event.target.closest(".listing-toggle-btn");
   if (!button) return;
   const list = button.nextElementSibling;
+  if (!list || !list.classList.contains("listing-list")) return;
   const expanded = button.getAttribute("aria-expanded") === "true";
   button.setAttribute("aria-expanded", String(!expanded));
   list.hidden = expanded;
