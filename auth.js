@@ -29,6 +29,7 @@
     if (ready) return;
     ready = true;
     window.COTEPOP_USER_ID = user.id;
+    window.COTEPOP_USER_ROLE = user.role;
     gate.remove();
     style.remove();
     const bar = document.createElement("div");
