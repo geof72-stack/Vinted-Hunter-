@@ -97,3 +97,7 @@
 #photoStatus{overflow-wrap:anywhere}
 
 .photo-estimator img[hidden]{display:none}
+
+
+/* Bouton Effacer la recherche placé dans la grille des cotes */
+.quote-clear-grid{width:100%;min-height:54px;align-self:center;justify-self:stretch;padding:13px 10px;line-height:1.25;text-align:center;white-space:normal}
