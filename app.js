@@ -242,13 +242,17 @@ function cleanPhotoSearchQuery(value) {
 }
 
 function quoteSearchText() {
-  const terms = photoGenericSearch ? [quoteQuery.value] : [...QUOTE_BRAND_NAMES, quoteQuery.value];
+  // En identification photo, les termes génériques restent masqués dans le champ,
+  // mais sont ajoutés aux requêtes réelles pour retrouver les annonces Funko.
+  const terms = photoGenericSearch
+    ? ["Funko Pop", "Funko", quoteQuery.value]
+    : [...QUOTE_BRAND_NAMES, quoteQuery.value];
   return vintedSearchTerms(terms.filter(Boolean).join(' '));
 }
 function updateQuoteLinks() {
   const q = quoteSearchText();
   const query = normalizeQueryTerms(q);
-  const vintedHref = vintedQueryUrl(quoteQuery.value, 0, 0, photoGenericSearch ? [] : QUOTE_VINTED_BRAND_IDS);
+  const vintedHref = vintedQueryUrl(photoGenericSearch ? quoteSearchText() : quoteQuery.value, 0, 0, photoGenericSearch ? [] : QUOTE_VINTED_BRAND_IDS);
   const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", query); e.searchParams.set("_sop", "10");
   const l = new URL("https://www.leboncoin.fr/recherche"); l.searchParams.set("text", query);
   document.getElementById("quoteVinted").href = vintedHref;
@@ -617,7 +621,7 @@ quoteApiButton.addEventListener("click", async () => {
   const [ebayResult, leboncoinResult, vintedResult] = await Promise.allSettled([
     fetchEbayQuotes(query),
     fetchLeboncoinQuote(query),
-    fetchVintedQuote(quoteQuery.value.trim())
+    fetchVintedQuote((photoGenericSearch ? quoteSearchText() : quoteQuery.value).trim())
   ]);
   if (ebayResult.status === "rejected") {
     ebayApiStatus.textContent = `Le calcul eBay a échoué : ${ebayResult.reason?.message || ebayResult.reason}. Vérifie le Worker cotepop-ebay.`;
