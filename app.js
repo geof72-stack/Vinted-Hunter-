@@ -247,6 +247,8 @@ function cleanPhotoSearchQuery(value) {
     .replace(/\banimation\b/gi, " ")
     // Retirer également Limited Edition des mots-clés de recherche.
     .replace(/\blimited\s+edition\b/gi, " ")
+    .replace(/\blimited\b/gi, " ")
+    .replace(/\bedition\b/gi, " ")
     // Retirer également « Glows in the Dark » des mots-clés.
     .replace(/\bglows?\s+in\s+the\s+dark\b/gi, " ")
     .replace(/[·•|—–,:;]+/g, " ")
