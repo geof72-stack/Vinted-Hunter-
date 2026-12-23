@@ -38,7 +38,13 @@ function normalizeBrand(brand) {
 }
 function load() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    let rawSaved = localStorage.getItem(STORAGE_KEY);
+    // Migration des anciennes recherches locales vers le compte administrateur.
+    if (!rawSaved && window.COTEPOP_USER_ROLE === "admin") {
+      rawSaved = localStorage.getItem("vinted-hunter-searches-v1");
+      if (rawSaved) localStorage.setItem(STORAGE_KEY, rawSaved);
+    }
+    const saved = JSON.parse(rawSaved);
     if (!Array.isArray(saved)) return starter;
     return saved.map(item => ({
       ...item,
