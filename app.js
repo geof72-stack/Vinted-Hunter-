@@ -246,11 +246,9 @@ function cleanPhotoSearchQuery(value) {
 }
 
 function quoteSearchText() {
-  // eBay et Leboncoin : conserver Funko / Funko Pop avec les mots-clés.
-  const terms = photoGenericSearch
-    ? ["Funko Pop", "Funko", quoteQuery.value]
-    : [...QUOTE_BRAND_NAMES, quoteQuery.value];
-  return vintedSearchTerms(terms.filter(Boolean).join(' '));
+  // eBay et Leboncoin : rechercher uniquement « Pop » + les mots-clés.
+  // Ne pas ajouter Funko ni Funko Pop en entier.
+  return vintedSearchTerms(["Pop", quoteQuery.value].filter(Boolean).join(' '));
 }
 function quoteVintedSearchText() {
   // Vinted : les marques sont filtrées directement par leurs identifiants.
