@@ -84,3 +84,14 @@
 .listing-item-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
 .listing-item strong { font-size:14px; white-space:nowrap; }
 .listing-item-open { color:#94a3b8; font-size:18px; }
+
+/* Estimation par photo */
+.photo-estimator{margin:14px 0 18px;padding:14px;border:1px solid #26364d;border-radius:14px;background:#0b1424}
+.photo-estimator h3{margin:0 0 6px;font-size:17px}
+.photo-estimator p{margin:6px 0 12px}
+.photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.photo-actions button{min-height:48px}
+.photo-estimator img{display:block;width:100%;max-height:250px;object-fit:contain;margin:12px auto;border-radius:12px;background:#111c2e}
+.photo-analyze{width:100%;margin-top:10px}
+.photo-analyze:disabled{opacity:.45;cursor:not-allowed}
+#photoStatus{overflow-wrap:anywhere}
