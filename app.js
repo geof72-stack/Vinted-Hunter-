@@ -1,4 +1,5 @@
-const STORAGE_KEY = "vinted-hunter-searches-v1";
+document.addEventListener("cotepop-auth-ready", () => {
+const STORAGE_KEY = "vinted-hunter-searches-v1:" + (window.COTEPOP_USER_ID || "local");
 const VERIFIED_BRANDS = [
   { name: "Funko", id: "295656" },
   { name: "Funko Pop", id: "15436642" }
@@ -708,3 +709,5 @@ clearQuoteSearchButton.addEventListener('click', () => {
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});
 render();
+
+});
