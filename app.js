@@ -229,11 +229,15 @@ let photoGenericSearch = false;
 function cleanPhotoSearchQuery(value) {
   const original = String(value || "").replace(/[\u00A0\s]+/g, " ").trim();
   let cleaned = original
+    // Normaliser les conventions en abréviations courtes dans le champ visible.
+    .replace(/\bNew\s+York\s+Comic\s+Con\b/gi, "NYCC")
+    .replace(/\bNYCC\b/gi, "NYCC")
+    .replace(/\bSan\s+Diego\s+Comic\s*[-–]?\s*Con\b/gi, "SDCC")
+    .replace(/\bSDCC\b/gi, "SDCC")
     .replace(/\bfunko\s*pop\b/gi, " ")
     .replace(/\bfunko\b/gi, " ")
     .replace(/\banimation\b/gi, " ")
-    // Conserver les mentions de sticker/édition : Comic Con, NYCC, SDCC,
-    // Limited Edition, Exclusive, Convention, etc. Elles sont utiles à la cote.
+    // Garder les mentions d'édition utiles (Limited Edition, Exclusive, etc.).
     .replace(/[·•|—–,:;]+/g, " ")
     .replace(/\s+/g, " ")
     .replace(/^[\s\-–—]+|[\s\-–—]+$/g, "")
