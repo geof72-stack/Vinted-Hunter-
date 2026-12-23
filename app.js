@@ -242,6 +242,8 @@ function cleanPhotoSearchQuery(value) {
     .replace(/\bCCXP\b/gi, "CCXP")
     .replace(/\bSuper\s+Manila\s+Comic\s+Con\b/gi, "MANILA")
     .replace(/\bMANILA\b/gi, "MANILA")
+    .replace(/\bComic\s+Con\s+Africa\s+Special\b/gi, "AFRICA")
+    .replace(/\bAFRICA\b/gi, "AFRICA")
     .replace(/\bfunko\s*pop\b/gi, " ")
     .replace(/\bfunko\b/gi, " ")
     .replace(/\banimation\b/gi, " ")
@@ -400,7 +402,8 @@ function ebayTitleMatchesRequestedReferenceAndConvention(title, query) {
     { code: "ECCC", pattern: /\b(?:ECCC|Emerald\s+City\s+Comic\s+Con)\b/i },
     { code: "C2E2", pattern: /\b(?:C2E2|Chicago\s+Comic\s+(?:Expo|Exposition))\b/i },
     { code: "CCXP", pattern: /\b(?:CCXP|Exclusivo\s+CCXP|Edici[oó]n\s+CCXP)\b/i },
-    { code: "MANILA", pattern: /\b(?:MANILA|Super\s+Manila\s+Comic\s+Con)\b/i }
+    { code: "MANILA", pattern: /\b(?:MANILA|Super\s+Manila\s+Comic\s+Con)\b/i },
+    { code: "AFRICA", pattern: /\b(?:AFRICA|Comic\s+Con\s+Africa\s+Special)\b/i }
   ];
   const convention = conventionRules.find(rule => new RegExp("\\b" + rule.code + "\\b", "i").test(cleanQuery) || rule.pattern.test(cleanQuery));
   // N'appliquer cette vérification stricte que si la recherche contient
