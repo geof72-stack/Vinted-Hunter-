@@ -398,26 +398,19 @@ function formatEbayPrice(value, currency) {
   });
 }
 
-function ebayTitleMatchesRequestedReferenceAndConvention(title, query) {
-  const cleanTitle = String(title || "");
-  const cleanQuery = String(query || "");
-  const referenceNumbers = cleanQuery.match(/\b\d{3,6}\b/g) || [];
-  const reference = referenceNumbers.length ? referenceNumbers[referenceNumbers.length - 1] : "";
-  const conventionRules = [
-    { code: "SDCC", pattern: /\b(?:SDCC|San\s+Diego\s+Comic\s*[-–]?\s*Con)\b/i },
-    { code: "NYCC", pattern: /\b(?:NYCC|New\s+York\s+Comic\s+Con)\b/i },
-    { code: "ECCC", pattern: /\b(?:ECCC|Emerald\s+City\s+Comic\s+Con)\b/i },
-    { code: "C2E2", pattern: /\b(?:C2E2|Chicago\s+Comic\s+(?:Expo|Exposition))\b/i },
-    { code: "CCXP", pattern: /\b(?:CCXP|Exclusivo\s+CCXP|Edici[oó]n\s+CCXP)\b/i },
-    { code: "MANILA", pattern: /\b(?:MANILA|Super\s+Manila\s+Comic\s+Con)\b/i },
-    { code: "AFRICA", pattern: /\b(?:AFRICA|Comic\s+Con\s+Africa\s+Special)\b/i }
-  ];
-  const convention = conventionRules.find(rule => new RegExp("\\b" + rule.code + "\\b", "i").test(cleanQuery) || rule.pattern.test(cleanQuery));
-  // N'appliquer cette vérification stricte que si la recherche contient
-  // à la fois un numéro de figurine et un code de convention connu.
-  if (!reference || !convention) return true;
-  return new RegExp(`(?<![A-Za-z0-9])${reference}(?![A-Za-z0-9])`, "i").test(cleanTitle)
-    && convention.pattern.test(cleanTitle);
+function ebayTitleMatchesAllKeywords(title, query) {
+  // Pour les cotes, ne retenir que les annonces dont le TITRE contient
+  // chacun des mots saisis. eBay peut élargir sa recherche et renvoyer
+  // des annonces qui ne correspondent qu'à une partie des mots-clés.
+  const normalize = value => String(value || "")
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .toLocaleLowerCase("fr");
+  const titleTokens = new Set(normalize(title).match(/[\\p{L}\\p{N}]+/gu) || []);
+  const queryTokens = normalize(query).match(/[\\p{L}\\p{N}]+/gu) || [];
+  const requiredTokens = [...new Set(queryTokens.filter(token => token !== "pop" && token !== "funko"))];
+  if (!requiredTokens.length) return true;
+  return requiredTokens.every(token => titleTokens.has(token));
 }
 
 function getEbayStats(payload, currency) {
@@ -425,7 +418,7 @@ function getEbayStats(payload, currency) {
   const isComicConSearch = /\b(?:NYCC|SDCC)\b/i.test(String(quoteQuery.value || ""));
   const items = (payload?.items || [])
     .filter(item => !/\\blots?\\b/i.test(String(item?.title || "")))
-    .filter(item => ebayTitleMatchesRequestedReferenceAndConvention(item?.title, quoteQuery.value))
+    .filter(item => ebayTitleMatchesAllKeywords(item?.title, quoteQuery.value))
     .filter(item => !isComicConSearch || !/\bshared\b/i.test(String(item?.title || "")))
     .filter(item => item && item.price != null && (!item.currency || item.currency === currency))
     .map(item => ({...item, numericPrice: Number(String(item.price).replace(",", "."))}))
