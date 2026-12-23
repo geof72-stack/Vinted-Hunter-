@@ -232,7 +232,8 @@ function cleanPhotoSearchQuery(value) {
     .replace(/\bfunko\s*pop\b/gi, " ")
     .replace(/\bfunko\b/gi, " ")
     .replace(/\banimation\b/gi, " ")
-    .replace(/\blimited\s+edition\b/gi, " ")
+    // Conserver les mentions de sticker/édition : Comic Con, NYCC, SDCC,
+    // Limited Edition, Exclusive, Convention, etc. Elles sont utiles à la cote.
     .replace(/[·•|—–,:;]+/g, " ")
     .replace(/\s+/g, " ")
     .replace(/^[\s\-–—]+|[\s\-–—]+$/g, "")
