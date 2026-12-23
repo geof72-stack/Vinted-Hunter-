@@ -4,15 +4,15 @@
   const style = document.createElement("style");
   style.textContent = `
     .app{display:none!important}
-    #cotepopAuthGate{max-width:480px;margin:12vh auto 30px;padding:26px 22px;background:#121d30;border:1px solid #34465f;border-radius:20px;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    #cotepopAuthGate{max-width:480px;margin:4vh auto 20px;padding:24px 22px;background:#121d30;border:1px solid #34465f;border-radius:20px;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
     #cotepopAuthGate h1{font-size:30px;margin:0 0 8px}
     #cotepopAuthGate p{color:#94a3b8;line-height:1.5}
     #cotepopAuthGate label{display:block;margin:16px 0 7px;font-size:13px;color:#cbd5e1}
     #cotepopAuthGate input{width:100%;padding:14px;border-radius:11px;border:1px solid #3a4b64;background:#0b1424;color:white;font-size:16px}
     #cotepopAuthGate button{width:100%;margin-top:18px;padding:14px;border:0;border-radius:11px;background:#22d3ee;color:#082032;font-size:15px;font-weight:800}
     #cotepopAuthMessage{margin-top:14px;color:#fca5a5;font-size:13px;overflow-wrap:anywhere}
-    #cotepopAuthGate .cotepop-login-brand{margin:30px auto 0;text-align:center}
-    #cotepopAuthGate .cotepop-login-brand img{display:block;width:170px;max-width:70%;height:auto;object-fit:contain;margin:0 auto 12px;filter:drop-shadow(0 0 12px rgba(139,92,246,.28))}
+    #cotepopAuthGate .cotepop-login-brand{margin:18px auto 0;text-align:center}
+    #cotepopAuthGate .cotepop-login-brand img{display:block;width:145px;max-width:62%;height:auto;object-fit:contain;margin:0 auto 7px;filter:drop-shadow(0 0 12px rgba(139,92,246,.28))}
     #cotepopAuthGate .cotepop-login-brand div{font-size:12px;letter-spacing:.5px;color:#8292a8}
     #cotepopAccountBar{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:0 0 14px;color:#cbd5e1;font-size:12px}
     #cotepopAccountBar button{border:0;border-radius:9px;padding:8px 11px;background:#26364d;color:#fff;font-weight:700}
