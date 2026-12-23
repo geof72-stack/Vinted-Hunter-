@@ -14,8 +14,8 @@
     #cotepopAuthGate .cotepop-login-brand{margin:18px auto 0;text-align:center}
     #cotepopAuthGate .cotepop-login-brand img{display:block;width:145px;max-width:62%;height:auto;object-fit:contain;margin:0 auto 7px;filter:drop-shadow(0 0 12px rgba(139,92,246,.28))}
     #cotepopAuthGate .cotepop-login-brand div{font-size:12px;letter-spacing:.5px;color:#8292a8}
-    #cotepopAccountBar{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:0 0 14px;color:#cbd5e1;font-size:12px}
-    #cotepopAccountBar button{border:0;border-radius:9px;padding:8px 11px;background:#26364d;color:#fff;font-weight:700}
+    #cotepopAccountBar{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;margin:0 0 14px;color:#cbd5e1;font-size:12px}
+    #cotepopAccountBar button{width:auto;margin:0;border:0;border-radius:9px;padding:9px 16px;background:#dc2626;color:#fff;font-weight:700}
   `;
   document.head.appendChild(style);
 
