@@ -158,12 +158,57 @@ function render() {
 }
 
 const WHATNOT_API_URL = "https://cotepop-leboncoin.geoffray72-belliot.workers.dev";
+
+// Filtre IQR commun aux onglets Recherches et Cotes.
+// Les devises sont traitées séparément et le filtre s'active à partir de 8 prix.
+function filterWhatnotIqrListings(listings) {
+  const source = Array.isArray(listings) ? listings : [];
+  const groups = new Map();
+  const withoutPrice = [];
+
+  source.forEach(item => {
+    const price = Number(String(item?.price ?? "").replace(",", "."));
+    if (!Number.isFinite(price) || price <= 0) {
+      withoutPrice.push(item);
+      return;
+    }
+    const currency = String(item?.currency || "USD").toUpperCase();
+    if (!groups.has(currency)) groups.set(currency, []);
+    groups.get(currency).push({ item, price });
+  });
+
+  const retained = [...withoutPrice];
+  const percentile = (values, p) => {
+    const position = (values.length - 1) * p;
+    const lower = Math.floor(position);
+    const fraction = position - lower;
+    return values[lower] + (values[Math.min(lower + 1, values.length - 1)] - values[lower]) * fraction;
+  };
+
+  for (const entries of groups.values()) {
+    const sortedPrices = entries.map(entry => entry.price).sort((a, b) => a - b);
+    if (sortedPrices.length < 8) {
+      retained.push(...entries.map(entry => entry.item));
+      continue;
+    }
+    const q1 = percentile(sortedPrices, 0.25);
+    const q3 = percentile(sortedPrices, 0.75);
+    const iqr = q3 - q1;
+    const lowerBound = q1 - 1.5 * iqr;
+    const upperBound = q3 + 1.5 * iqr;
+    retained.push(...entries
+      .filter(entry => entry.price >= lowerBound && entry.price <= upperBound)
+      .map(entry => entry.item));
+  }
+  return retained;
+}
 async function searchWhatnot(id, button) {
   const item = searches.find(entry => entry.id === id);
   const panel = document.getElementById("whatnot-" + id);
   if (!item || !panel) return;
 
-  const query = marketplaceKeywords(item);
+  // Whatnot : uniquement les mots-clés saisis, sans marque ajoutée ni catégorie.
+  const query = normalizeQueryTerms(item.keywords);
   if (!query) return;
 
   panel.hidden = false;
@@ -187,9 +232,11 @@ async function searchWhatnot(id, button) {
       throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
     }
 
-    const listings = Array.isArray(data.listings) ? data.listings : [];
+    const rawListings = Array.isArray(data.listings) ? data.listings : [];
+    const listings = filterWhatnotIqrListings(rawListings);
+    const excludedCount = rawListings.length - listings.length;
     if (!listings.length) {
-      panel.innerHTML = '<p class="whatnot-message">Aucune annonce en achat immédiat trouvée sur Whatnot.</p>';
+      panel.innerHTML = '<p class="whatnot-message">Aucune annonce en achat immédiat trouvée sur Whatnot après le filtre des prix aberrants.</p>';
       return;
     }
 
@@ -218,8 +265,9 @@ async function searchWhatnot(id, button) {
       </article>`;
     }).join("");
 
-    const count = Number(data.count ?? listings.length);
-    panel.innerHTML = `<div class="whatnot-heading"><strong>Whatnot — ${count} annonces</strong><span>Achat immédiat</span></div><div class="whatnot-list">${cards}</div>`;
+    const count = listings.length;
+    const excludedLabel = excludedCount ? ` · ${excludedCount} prix aberrant(s) écarté(s)` : "";
+    panel.innerHTML = `<div class="whatnot-heading"><strong>Whatnot — ${count} annonces</strong><span>Achat immédiat${excludedLabel}</span></div><div class="whatnot-list">${cards}</div>`;
   } catch (error) {
     panel.innerHTML = `<p class="whatnot-message whatnot-error">Impossible de charger Whatnot : ${escapeHtml(error.message)}. Vérifie le Worker cotepop-leboncoin et le secret WHATNOT_API_KEY.</p>`;
   } finally {
@@ -673,26 +721,12 @@ function getWhatnotStats(payload, currency) {
     return { count: 0, rawCount: 0, excludedCount: 0, currency, prices: [], listings: [] };
   }
 
-  const percentile = (values, p) => {
-    const position = (values.length - 1) * p;
-    const lower = Math.floor(position);
-    const fraction = position - lower;
-    return values[lower] + (values[Math.min(lower + 1, values.length - 1)] - values[lower]) * fraction;
-  };
-
-  let prices = allPrices;
-  if (allPrices.length >= 8) {
-    const q1 = percentile(allPrices, .25);
-    const q3 = percentile(allPrices, .75);
-    const iqr = q3 - q1;
-    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr && price <= q3 + 1.5 * iqr);
-    if (filtered.length) prices = filtered;
-  }
-
+  // Même filtre IQR que dans l'onglet Recherches.
+  const retainedListings = filterWhatnotIqrListings(usable);
+  const prices = retainedListings.map(item => Number(item.price)).sort((a, b) => a - b);
   const median = prices.length % 2
     ? prices[Math.floor(prices.length / 2)]
     : (prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2;
-  const retained = new Set(prices);
 
   return {
     count: prices.length,
@@ -701,7 +735,7 @@ function getWhatnotStats(payload, currency) {
     currency,
     prices,
     median,
-    listings: usable.filter(item => retained.has(Number(item.price)))
+    listings: retainedListings
   };
 }
 
