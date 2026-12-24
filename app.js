@@ -359,7 +359,10 @@ function updateQuoteLinks() {
   document.getElementById("quoteVinted").href = vintedHref;
   document.getElementById("quoteEbay").href = e.toString();
   document.getElementById("quoteLbc").href = l.toString().replace(/\+/g, "%20");
-  ["quoteVinted","quoteEbay","quoteLbc"].forEach(id => { document.getElementById(id).style.opacity = (q || vintedQuery) ? "1" : ".45"; });
+  const whatnot = new URL("https://www.whatnot.com/search");
+  whatnot.searchParams.set("query", vintedQuery || query);
+  document.getElementById("quoteWhatnot").href = whatnot.toString();
+  ["quoteVinted","quoteEbay","quoteLbc","quoteWhatnot"].forEach(id => { document.getElementById(id).style.opacity = (q || vintedQuery) ? "1" : ".45"; });
 }
 // Mise à jour des liens sans modifier le texte saisi : les espaces restent
 // libres pendant la frappe, y compris l'espace en fin de saisie.
