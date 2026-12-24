@@ -462,6 +462,7 @@ const ebayApiStatus = document.getElementById("ebayApiStatus");
 const ebayApiResults = document.getElementById("ebayApiResults");
 const ebayFranceResults = document.getElementById("ebayFranceResults");
 const whatnotApiResults = document.getElementById("whatnotApiResults");
+const whatnotUsdApiResults = document.getElementById("whatnotUsdApiResults");
 
 function euroEbay(value) {
   return Number(value).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
@@ -659,42 +660,70 @@ function renderVintedQuote(stats) {
   </div>`;
 }
 
-function getWhatnotStats(payload) {
+function getWhatnotStats(payload, currency) {
   const listings = Array.isArray(payload?.listings) ? payload.listings : [];
   const usable = listings.filter(item =>
     item && item.buying_format === "buy_it_now" &&
     Number.isFinite(Number(item.price)) && Number(item.price) > 0 &&
-    /^[A-Z]{3}$/.test(String(item.currency || ""))
-  );
-  // Ne jamais mélanger des devises différentes dans une même médiane.
-  const currencyCounts = new Map();
-  usable.forEach(item => currencyCounts.set(item.currency, (currencyCounts.get(item.currency) || 0) + 1));
-  const currency = [...currencyCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "USD";
-  const sameCurrency = usable.filter(item => item.currency === currency).sort((a, b) => Number(a.price) - Number(b.price));
-  const allPrices = sameCurrency.map(item => Number(item.price));
-  if (!allPrices.length) return { count: 0, rawCount: usable.length, currency, prices: [], listings: [] };
+    item.currency === currency
+  ).sort((a, b) => Number(a.price) - Number(b.price));
+
+  const allPrices = usable.map(item => Number(item.price));
+  if (!allPrices.length) {
+    return { count: 0, rawCount: 0, excludedCount: 0, currency, prices: [], listings: [] };
+  }
+
   const percentile = (values, p) => {
-    const position = (values.length - 1) * p, lower = Math.floor(position), fraction = position - lower;
+    const position = (values.length - 1) * p;
+    const lower = Math.floor(position);
+    const fraction = position - lower;
     return values[lower] + (values[Math.min(lower + 1, values.length - 1)] - values[lower]) * fraction;
   };
+
   let prices = allPrices;
   if (allPrices.length >= 8) {
-    const q1 = percentile(allPrices, .25), q3 = percentile(allPrices, .75), iqr = q3 - q1;
+    const q1 = percentile(allPrices, .25);
+    const q3 = percentile(allPrices, .75);
+    const iqr = q3 - q1;
     const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr && price <= q3 + 1.5 * iqr);
     if (filtered.length) prices = filtered;
   }
-  const median = prices.length % 2 ? prices[Math.floor(prices.length / 2)] : (prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2;
+
+  const median = prices.length % 2
+    ? prices[Math.floor(prices.length / 2)]
+    : (prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2;
   const retained = new Set(prices);
-  return { count: prices.length, rawCount: allPrices.length, excludedCount: allPrices.length - prices.length,
-    currency, prices, median, listings: sameCurrency.filter(item => retained.has(Number(item.price))) };
+
+  return {
+    count: prices.length,
+    rawCount: allPrices.length,
+    excludedCount: allPrices.length - prices.length,
+    currency,
+    prices,
+    median,
+    listings: usable.filter(item => retained.has(Number(item.price)))
+  };
 }
 
-function renderWhatnotQuote(stats) {
-  if (!stats.count) return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Whatnot</span><strong>—</strong><span class="muted">Aucune annonce en achat immédiat avec prix exploitable</span></div></div>`;
-  return `<div class="ebay-quote-result">
-    <div class="ebay-quote-main"><span class="muted">Cote Whatnot</span><strong>${formatEbayPrice(stats.median, stats.currency)}</strong><span class="muted">${stats.count} annonce(s) retenue(s) · ${stats.currency}</span></div>
-    <div class="ebay-quote-grid"><div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], stats.currency)}</strong></div></div>
-    ${renderListingToggle(stats.listings, stats.currency)}
+function renderWhatnotQuote(stats, currency) {
+  const label = currency === "EUR" ? "Whatnot · Euros" : "Whatnot · Dollars";
+  if (!stats.count) {
+    return `<div class="ebay-quote-result whatnot-quote-result">
+      <div class="ebay-quote-main"><span class="muted">Cote ${label}</span><strong>—</strong>
+      <span class="muted">Aucune annonce en achat immédiat dans cette devise</span></div>
+    </div>`;
+  }
+
+  return `<div class="ebay-quote-result whatnot-quote-result">
+    <div class="ebay-quote-main">
+      <span class="muted">Cote ${label}</span>
+      <strong>${formatEbayPrice(stats.median, currency)}</strong>
+      <span class="muted">${stats.count} annonce(s) retenue(s)</span>
+    </div>
+    <div class="ebay-quote-grid">
+      <div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], currency)}</strong></div>
+    </div>
+    ${renderListingToggle(stats.listings, currency)}
   </div>`;
 }
 
@@ -704,7 +733,10 @@ async function fetchWhatnotQuote(query) {
   const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
   const data = await response.json();
   if (!response.ok || data.error) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
-  whatnotApiResults.innerHTML = renderWhatnotQuote(getWhatnotStats(data));
+
+  // Séparer strictement les devises : aucune conversion ni médiane mélangée.
+  whatnotApiResults.innerHTML = renderWhatnotQuote(getWhatnotStats(data, "EUR"), "EUR");
+  whatnotUsdApiResults.innerHTML = renderWhatnotQuote(getWhatnotStats(data, "USD"), "USD");
 }
 
 async function fetchVintedQuote(query) {
@@ -788,8 +820,9 @@ quoteApiButton.addEventListener("click", async () => {
   leboncoinApiResults.innerHTML = "";
   vintedApiResults.innerHTML = "";
   whatnotApiResults.innerHTML = "";
+  whatnotUsdApiResults.innerHTML = "";
 
-  // Les trois fournisseurs sont interrogés en parallèle : une panne de l'un
+  // Les fournisseurs sont interrogés en parallèle : une panne de l'un
   // n'empêche pas d'afficher les résultats des autres.
   const [ebayResult, leboncoinResult, vintedResult, whatnotResult] = await Promise.allSettled([
     fetchEbayQuotes(query),
@@ -807,7 +840,9 @@ quoteApiButton.addEventListener("click", async () => {
     vintedApiStatus.textContent = `Le calcul Vinted a échoué : ${vintedResult.reason?.message || vintedResult.reason}. Mets à jour le Worker cotepop-leboncoin avec le nouveau code fourni.`;
   }
   if (whatnotResult.status === "rejected") {
-    whatnotApiResults.innerHTML = `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Whatnot</span><strong>—</strong><span class="muted">Erreur : ${escapeHtml(whatnotResult.reason?.message || whatnotResult.reason)}</span></div></div>`;
+    const errorCard = `<div class="ebay-quote-result whatnot-quote-result"><div class="ebay-quote-main"><span class="muted">Whatnot</span><strong>—</strong><span class="muted">Erreur : ${escapeHtml(whatnotResult.reason?.message || whatnotResult.reason)}</span></div></div>`;
+    whatnotApiResults.innerHTML = errorCard;
+    whatnotUsdApiResults.innerHTML = errorCard;
   }
   quoteApiButton.disabled = false;
   clearQuoteSearchButton.disabled = false;
@@ -830,6 +865,7 @@ clearQuoteSearchButton.addEventListener('click', () => {
   leboncoinApiResults.innerHTML = '';
   vintedApiResults.innerHTML = '';
   whatnotApiResults.innerHTML = '';
+  whatnotUsdApiResults.innerHTML = '';
   ebayApiStatus.textContent = 'Lance le calcul pour afficher les cotes eBay.';
   leboncoinApiStatus.textContent = 'Lance le calcul pour afficher la cote Leboncoin.';
   vintedApiStatus.textContent = 'La cote Vinted utilise les prix affichés par les vendeurs, sans frais acheteur ni livraison.';
