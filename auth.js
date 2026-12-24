@@ -23,8 +23,7 @@
 
   const gate = document.createElement("section");
   gate.id = "cotepopAuthGate";
-  gate.innerHTML = '<h1>CotePop</h1><p>Connecte-toi pour accéder à tes recherches et à tes cotes.</p><form id="cotepopLoginForm"><label for="cotepopUsername">Identifiant</label><input id="cotepopUsername" name="username" autocomplete="username" required><label for="cotepopPassword">Mot de passe</label><input id="cotepopPassword" name="password" type="password" autocomplete="current-password" required><button type="submit">Se connecter</button></form><div id="cotepopAuthMessage" role="status" aria-live="polite"></div><div class="cotepop-login-brand"><img src="icons/cotepop-brand.png" alt="Logo CotePop"><div>© Geof_72</div></div>
-    <div style="text-align:center"><a class="cotepop-admin-link" href="https://cotepop-auth.geoffray72-belliot.workers.dev/admin" target="_blank" rel="noopener noreferrer">Administration</a></div>';
+  gate.innerHTML = '<h1>CotePop</h1><p>Connecte-toi pour accéder à tes recherches et à tes cotes.</p><form id="cotepopLoginForm"><label for="cotepopUsername">Identifiant</label><input id="cotepopUsername" name="username" autocomplete="username" required><label for="cotepopPassword">Mot de passe</label><input id="cotepopPassword" name="password" type="password" autocomplete="current-password" required><button type="submit">Se connecter</button></form><div id="cotepopAuthMessage" role="status" aria-live="polite"></div><div class="cotepop-login-brand"><img src="icons/cotepop-brand.png" alt="Logo CotePop"><div>© Geof_72</div></div>\n    <div style="text-align:center"><a class="cotepop-admin-link" href="https://cotepop-auth.geoffray72-belliot.workers.dev/admin" target="_blank" rel="noopener noreferrer">Administration</a></div>';
   document.body.insertBefore(gate, document.querySelector("main.app"));
 
   const form = gate.querySelector("#cotepopLoginForm");
