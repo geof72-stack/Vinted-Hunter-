@@ -458,6 +458,7 @@ const clearQuoteSearchButton = document.getElementById("clearQuoteSearch");
 const ebayApiStatus = document.getElementById("ebayApiStatus");
 const ebayApiResults = document.getElementById("ebayApiResults");
 const ebayFranceResults = document.getElementById("ebayFranceResults");
+const whatnotApiResults = document.getElementById("whatnotApiResults");
 
 function euroEbay(value) {
   return Number(value).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
@@ -655,6 +656,54 @@ function renderVintedQuote(stats) {
   </div>`;
 }
 
+function getWhatnotStats(payload) {
+  const listings = Array.isArray(payload?.listings) ? payload.listings : [];
+  const usable = listings.filter(item =>
+    item && item.buying_format === "buy_it_now" &&
+    Number.isFinite(Number(item.price)) && Number(item.price) > 0 &&
+    /^[A-Z]{3}$/.test(String(item.currency || ""))
+  );
+  // Ne jamais mélanger des devises différentes dans une même médiane.
+  const currencyCounts = new Map();
+  usable.forEach(item => currencyCounts.set(item.currency, (currencyCounts.get(item.currency) || 0) + 1));
+  const currency = [...currencyCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "USD";
+  const sameCurrency = usable.filter(item => item.currency === currency).sort((a, b) => Number(a.price) - Number(b.price));
+  const allPrices = sameCurrency.map(item => Number(item.price));
+  if (!allPrices.length) return { count: 0, rawCount: usable.length, currency, prices: [], listings: [] };
+  const percentile = (values, p) => {
+    const position = (values.length - 1) * p, lower = Math.floor(position), fraction = position - lower;
+    return values[lower] + (values[Math.min(lower + 1, values.length - 1)] - values[lower]) * fraction;
+  };
+  let prices = allPrices;
+  if (allPrices.length >= 8) {
+    const q1 = percentile(allPrices, .25), q3 = percentile(allPrices, .75), iqr = q3 - q1;
+    const filtered = allPrices.filter(price => price >= q1 - 1.5 * iqr && price <= q3 + 1.5 * iqr);
+    if (filtered.length) prices = filtered;
+  }
+  const median = prices.length % 2 ? prices[Math.floor(prices.length / 2)] : (prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2;
+  const retained = new Set(prices);
+  return { count: prices.length, rawCount: allPrices.length, excludedCount: allPrices.length - prices.length,
+    currency, prices, median, listings: sameCurrency.filter(item => retained.has(Number(item.price))) };
+}
+
+function renderWhatnotQuote(stats) {
+  if (!stats.count) return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Whatnot</span><strong>—</strong><span class="muted">Aucune annonce en achat immédiat avec prix exploitable</span></div></div>`;
+  return `<div class="ebay-quote-result">
+    <div class="ebay-quote-main"><span class="muted">Cote Whatnot</span><strong>${formatEbayPrice(stats.median, stats.currency)}</strong><span class="muted">${stats.count} annonce(s) retenue(s) · ${stats.currency}</span></div>
+    <div class="ebay-quote-grid"><div class="quote-stat"><span class="muted">Prix minimum</span><strong>${formatEbayPrice(stats.prices[0], stats.currency)}</strong></div></div>
+    ${renderListingToggle(stats.listings, stats.currency)}
+  </div>`;
+}
+
+async function fetchWhatnotQuote(query) {
+  const endpoint = new URL("/whatnot-search", LEBONCOIN_WORKER_URL);
+  endpoint.searchParams.set("q", query);
+  const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
+  const data = await response.json();
+  if (!response.ok || data.error) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
+  whatnotApiResults.innerHTML = renderWhatnotQuote(getWhatnotStats(data));
+}
+
 async function fetchVintedQuote(query) {
   const endpoint = new URL("/vinted-search", LEBONCOIN_WORKER_URL);
   // Vinted : mots-clés seuls + les deux marques filtrées par identifiants.
@@ -735,13 +784,15 @@ quoteApiButton.addEventListener("click", async () => {
   ebayApiResults.innerHTML = "";
   leboncoinApiResults.innerHTML = "";
   vintedApiResults.innerHTML = "";
+  whatnotApiResults.innerHTML = "";
 
   // Les trois fournisseurs sont interrogés en parallèle : une panne de l'un
   // n'empêche pas d'afficher les résultats des autres.
-  const [ebayResult, leboncoinResult, vintedResult] = await Promise.allSettled([
+  const [ebayResult, leboncoinResult, vintedResult, whatnotResult] = await Promise.allSettled([
     fetchEbayQuotes(query),
     fetchLeboncoinQuote(query),
-    fetchVintedQuote(quoteVintedSearchText().trim())
+    fetchVintedQuote(quoteVintedSearchText().trim()),
+    fetchWhatnotQuote(quoteVintedSearchText().trim())
   ]);
   if (ebayResult.status === "rejected") {
     ebayApiStatus.textContent = `Le calcul eBay a échoué : ${ebayResult.reason?.message || ebayResult.reason}. Vérifie le Worker cotepop-ebay.`;
@@ -751,6 +802,9 @@ quoteApiButton.addEventListener("click", async () => {
   }
   if (vintedResult.status === "rejected") {
     vintedApiStatus.textContent = `Le calcul Vinted a échoué : ${vintedResult.reason?.message || vintedResult.reason}. Mets à jour le Worker cotepop-leboncoin avec le nouveau code fourni.`;
+  }
+  if (whatnotResult.status === "rejected") {
+    whatnotApiResults.innerHTML = `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Whatnot</span><strong>—</strong><span class="muted">Erreur : ${escapeHtml(whatnotResult.reason?.message || whatnotResult.reason)}</span></div></div>`;
   }
   quoteApiButton.disabled = false;
   clearQuoteSearchButton.disabled = false;
@@ -772,6 +826,7 @@ clearQuoteSearchButton.addEventListener('click', () => {
   ebayApiResults.innerHTML = '';
   leboncoinApiResults.innerHTML = '';
   vintedApiResults.innerHTML = '';
+  whatnotApiResults.innerHTML = '';
   ebayApiStatus.textContent = 'Lance le calcul pour afficher les cotes eBay.';
   leboncoinApiStatus.textContent = 'Lance le calcul pour afficher la cote Leboncoin.';
   vintedApiStatus.textContent = 'La cote Vinted utilise les prix affichés par les vendeurs, sans frais acheteur ni livraison.';
