@@ -157,44 +157,71 @@ function render() {
   list.querySelectorAll("[data-whatnot]").forEach(button => button.addEventListener("click", () => searchWhatnot(button.dataset.whatnot, button)));
 }
 
-const WHATNOT_API_URL = "https://whatnot-scraper-634539654591.europe-west9.run.app";
+const WHATNOT_API_URL = "https://cotepop-leboncoin.geoffray72-belliot.workers.dev";
 async function searchWhatnot(id, button) {
   const item = searches.find(entry => entry.id === id);
   const panel = document.getElementById("whatnot-" + id);
   if (!item || !panel) return;
+
   const query = marketplaceKeywords(item);
   if (!query) return;
+
   panel.hidden = false;
   panel.innerHTML = '<p class="whatnot-message">Recherche des annonces Whatnot en achat immédiat…</p>';
   button.disabled = true;
+
   try {
-    const params = new URLSearchParams({ query, buying_format: "buy_it_now" });
-    const response = await fetch(`${WHATNOT_API_URL}/search/listings?${params.toString()}`, {
+    const params = new URLSearchParams({ q: query });
+    const min = Number(item.minPrice) || 0;
+    const max = Number(item.maxPrice) || 0;
+    if (min > 0) params.set("min_price", String(min));
+    if (max > 0) params.set("max_price", String(max));
+
+    const response = await fetch(`${WHATNOT_API_URL}/whatnot-search?${params.toString()}`, {
       method: "GET",
       headers: { "Accept": "application/json" }
     });
+
     const data = await response.json();
-    if (!response.ok || data.error) throw new Error(data.error || `Erreur HTTP ${response.status}`);
+    if (!response.ok || data.error) {
+      throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
+    }
+
     const listings = Array.isArray(data.listings) ? data.listings : [];
     if (!listings.length) {
-      panel.innerHTML = '<p class="whatnot-message">Aucune annonce trouvée sur Whatnot pour cette recherche.</p>';
+      panel.innerHTML = '<p class="whatnot-message">Aucune annonce en achat immédiat trouvée sur Whatnot.</p>';
       return;
     }
+
     const cards = listings.map(listing => {
       const title = escapeHtml(listing.title || "Annonce Whatnot");
-      const price = listing.price == null ? "" : `${Number(listing.price).toLocaleString("fr-FR", {maximumFractionDigits:2})} ${escapeHtml(listing.currency || "EUR")}`;
-      const image = typeof listing.image === "string" && /^https:\/\//i.test(listing.image) ? listing.image : "";
-      const href = typeof listing.link === "string" && /^https:\/\//i.test(listing.link) ? listing.link : "";
+      const currency = /^[A-Z]{3}$/.test(String(listing.currency || "")) ? listing.currency : "USD";
+      const numericPrice = Number(listing.price);
+      const price = Number.isFinite(numericPrice)
+        ? numericPrice.toLocaleString("fr-FR", { style: "currency", currency, maximumFractionDigits: 2 })
+        : "";
+      const image = typeof listing.image === "string" && /^https:\/\//i.test(listing.image)
+        ? listing.image
+        : "";
+      const href = typeof listing.url === "string" && /^https:\/\//i.test(listing.url)
+        ? listing.url
+        : "";
+
       return `<article class="whatnot-item">
         ${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">` : ""}
-        <div class="whatnot-item-info"><strong>${title}</strong>${price ? `<span class="whatnot-price">${price}</span>` : ""}
-        ${href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Voir sur Whatnot ↗</a>` : ""}</div>
+        <div class="whatnot-item-info">
+          <strong>${title}</strong>
+          ${price ? `<span class="whatnot-price">${price}</span>` : ""}
+          ${listing.seller ? `<span class="muted">Vendeur : ${escapeHtml(listing.seller)}</span>` : ""}
+          ${href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Voir sur Whatnot ↗</a>` : ""}
+        </div>
       </article>`;
     }).join("");
+
     const count = Number(data.count ?? listings.length);
     panel.innerHTML = `<div class="whatnot-heading"><strong>Whatnot — ${count} annonces</strong><span>Achat immédiat</span></div><div class="whatnot-list">${cards}</div>`;
   } catch (error) {
-    panel.innerHTML = `<p class="whatnot-message whatnot-error">Impossible de charger Whatnot : ${escapeHtml(error.message)}. Vérifie que le service Cloud Run est disponible.</p>`;
+    panel.innerHTML = `<p class="whatnot-message whatnot-error">Impossible de charger Whatnot : ${escapeHtml(error.message)}. Vérifie le Worker cotepop-leboncoin et le secret WHATNOT_API_KEY.</p>`;
   } finally {
     button.disabled = false;
   }
