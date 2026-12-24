@@ -159,8 +159,10 @@ function render() {
 
 const WHATNOT_API_URL = "https://cotepop-leboncoin.geoffray72-belliot.workers.dev";
 
-// Filtre IQR commun aux onglets Recherches et Cotes.
-// Les devises sont traitées séparément et le filtre s'active à partir de 8 prix.
+// Filtre commun Whatnot pour les onglets Recherches et Cotes.
+// Les devises sont séparées. En plus de l'IQR, on écarte les prix très
+// inférieurs au marché (moins de 50 % de la médiane) pour éliminer les
+// annonces manifestement sous-évaluées qui passent à travers l'IQR classique.
 function filterWhatnotIqrListings(listings) {
   const source = Array.isArray(listings) ? listings : [];
   const groups = new Map();
@@ -191,13 +193,18 @@ function filterWhatnotIqrListings(listings) {
       retained.push(...entries.map(entry => entry.item));
       continue;
     }
+
     const q1 = percentile(sortedPrices, 0.25);
     const q3 = percentile(sortedPrices, 0.75);
+    const median = percentile(sortedPrices, 0.5);
     const iqr = q3 - q1;
-    const lowerBound = q1 - 1.5 * iqr;
-    const upperBound = q3 + 1.5 * iqr;
+    const lowerIqrBound = q1 - 1.5 * iqr;
+    const upperIqrBound = q3 + 1.5 * iqr;
+    const lowerMarketBound = median * 0.5;
+    const lowerBound = Math.max(lowerIqrBound, lowerMarketBound);
+
     retained.push(...entries
-      .filter(entry => entry.price >= lowerBound && entry.price <= upperBound)
+      .filter(entry => entry.price >= lowerBound && entry.price <= upperIqrBound)
       .map(entry => entry.item));
   }
   return retained;
