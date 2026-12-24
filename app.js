@@ -147,12 +147,57 @@ function render() {
         <a class="open-link vinted-link ${item.enabled ? '' : 'disabled-link'}" href="${vintedUrl(item)}" target="_blank" rel="noopener">Vinted ↗</a>
         <a class="open-link ebay-link ${item.enabled ? '' : 'disabled-link'}" href="${ebayUrl(item)}" target="_blank" rel="noopener">eBay ↗</a>
         <a class="open-link leboncoin-link ${item.enabled ? '' : 'disabled-link'}" href="${leboncoinUrl(item)}" target="_blank" rel="noopener">Leboncoin ↗</a>
+        <button class="open-link whatnot-link" type="button" data-whatnot="${escapeHtml(item.id)}" ${item.enabled ? "" : "disabled"}>Whatnot ↗</button>
         <button class="edit-btn" type="button" data-edit="${escapeHtml(item.id)}">Modifier</button>
       </div>
-
+      <section class="whatnot-results" id="whatnot-${escapeHtml(item.id)}" hidden aria-live="polite"></section>
     </article>`;
   }).join("");
   list.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => edit(button.dataset.edit)));
+  list.querySelectorAll("[data-whatnot]").forEach(button => button.addEventListener("click", () => searchWhatnot(button.dataset.whatnot, button)));
+}
+
+const WHATNOT_API_URL = "https://whatnot-scraper-634539654591.europe-west9.run.app";
+async function searchWhatnot(id, button) {
+  const item = searches.find(entry => entry.id === id);
+  const panel = document.getElementById("whatnot-" + id);
+  if (!item || !panel) return;
+  const query = marketplaceKeywords(item);
+  if (!query) return;
+  panel.hidden = false;
+  panel.innerHTML = '<p class="whatnot-message">Recherche des annonces Whatnot en achat immédiat…</p>';
+  button.disabled = true;
+  try {
+    const params = new URLSearchParams({ query, buying_format: "buy_it_now" });
+    const response = await fetch(`${WHATNOT_API_URL}/search/listings?${params.toString()}`, {
+      method: "GET",
+      headers: { "Accept": "application/json" }
+    });
+    const data = await response.json();
+    if (!response.ok || data.error) throw new Error(data.error || `Erreur HTTP ${response.status}`);
+    const listings = Array.isArray(data.listings) ? data.listings : [];
+    if (!listings.length) {
+      panel.innerHTML = '<p class="whatnot-message">Aucune annonce trouvée sur Whatnot pour cette recherche.</p>';
+      return;
+    }
+    const cards = listings.map(listing => {
+      const title = escapeHtml(listing.title || "Annonce Whatnot");
+      const price = listing.price == null ? "" : `${Number(listing.price).toLocaleString("fr-FR", {maximumFractionDigits:2})} ${escapeHtml(listing.currency || "EUR")}`;
+      const image = typeof listing.image === "string" && /^https:\/\//i.test(listing.image) ? listing.image : "";
+      const href = typeof listing.link === "string" && /^https:\/\//i.test(listing.link) ? listing.link : "";
+      return `<article class="whatnot-item">
+        ${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">` : ""}
+        <div class="whatnot-item-info"><strong>${title}</strong>${price ? `<span class="whatnot-price">${price}</span>` : ""}
+        ${href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Voir sur Whatnot ↗</a>` : ""}</div>
+      </article>`;
+    }).join("");
+    const count = Number(data.count ?? listings.length);
+    panel.innerHTML = `<div class="whatnot-heading"><strong>Whatnot — ${count} annonces</strong><span>Achat immédiat</span></div><div class="whatnot-list">${cards}</div>`;
+  } catch (error) {
+    panel.innerHTML = `<p class="whatnot-message whatnot-error">Impossible de charger Whatnot : ${escapeHtml(error.message)}. Vérifie que le service Cloud Run est disponible.</p>`;
+  } finally {
+    button.disabled = false;
+  }
 }
 function renderBrandSelection() {
   document.querySelectorAll("#brandOptions input[type=checkbox]").forEach(box => {
