@@ -56,7 +56,27 @@ function load() {
     }));
   } catch { return starter; }
 }
-function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(searches)); render(); }
+async function syncSearchCount() {
+  const token = sessionStorage.getItem("cotepop_session_token");
+  if (!token || !window.COTEPOP_USER_ID) return;
+  try {
+    await fetch("https://cotepop-auth.geoffray72-belliot.workers.dev/search-count", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + token
+      },
+      body: JSON.stringify({ count: searches.length })
+    });
+  } catch (_) {
+    // Le compteur d'administration ne doit jamais bloquer l'application.
+  }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(searches));
+  render();
+  syncSearchCount();
+}
 function normalizeSearchTerms(value) {
   // Normalisation de l'espacement uniquement : ne jamais modifier la saisie en cours.
   return String(value || "").replace(/[\s\u00A0]+/g, " ").trim();
@@ -914,5 +934,6 @@ clearQuoteSearchButton.addEventListener('click', () => {
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});
 render();
+syncSearchCount();
 
 });
