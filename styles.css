@@ -127,3 +127,12 @@
 #whatnotApiResults .ebay-quote-main strong{color:#a78bfa}
 #whatnotApiResults .ebay-quote-result{border-color:#5b3b91}
 #whatnotApiResults .listing-item strong{color:#c4b5fd}
+
+
+/* Whatnot : annonces en euros près de Vinted, annonces en dollars sous eBay US/EU */
+#whatnotUsdApiResults{margin-top:12px}
+#whatnotUsdApiResults .whatnot-quote-result{border-color:#5b3b91}
+#whatnotUsdApiResults .ebay-quote-main strong,
+#whatnotApiResults .ebay-quote-main strong{color:#a78bfa}
+#whatnotUsdApiResults .listing-item strong,
+#whatnotApiResults .listing-item strong{color:#c4b5fd}
