@@ -62,6 +62,10 @@
           <a id="quoteLbc" class="open-link leboncoin-link" target="_blank" rel="noopener">Leboncoin ↗</a>
           <a id="quoteWhatnot" class="open-link whatnot-link" target="_blank" rel="noopener">Whatnot ↗</a>
         </div>
+        <button type="button" class="secondary quote-clear-all quote-clear-grid" id="clearQuoteSearch">Effacer la recherche</button>
+        <div class="quote-calculation-actions">
+          <button type="button" class="primary" id="searchQuotesApi">Calculer les cotes</button>
+        </div>
         <div class="quote-comparison-grid" aria-label="Comparaison des cotes">
           <section class="quote-comparison-column">
             <div id="ebayFranceResults" aria-live="polite"></div>
@@ -75,10 +79,6 @@
           <section class="quote-comparison-column">
             <div id="whatnotApiResults" aria-live="polite"></div>
           </section>
-        </div>
-        <button type="button" class="secondary quote-clear-all quote-clear-grid" id="clearQuoteSearch">Effacer la recherche</button>
-        <div class="quote-calculation-actions">
-          <button type="button" class="primary" id="searchQuotesApi">Calculer les cotes</button>
         </div>
         <p id="ebayApiStatus" class="field-help" role="status">Lance le calcul pour afficher les cotes eBay.</p>
         <p id="leboncoinApiStatus" class="field-help" role="status">Lance le calcul Leboncoin pour afficher sa cote à côté d’eBay France.</p>
