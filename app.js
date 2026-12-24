@@ -187,7 +187,7 @@ function filterWhatnotIqrListings(listings) {
 
   for (const entries of groups.values()) {
     const sortedPrices = entries.map(entry => entry.price).sort((a, b) => a - b);
-    if (sortedPrices.length < 8) {
+    if (sortedPrices.length < 4) {
       retained.push(...entries.map(entry => entry.item));
       continue;
     }
