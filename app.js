@@ -564,7 +564,7 @@ function ebayTitleMatchesAllKeywords(title, query) {
     .toLocaleLowerCase("fr");
   const titleTokens = new Set(normalize(title).match(/[\p{L}\p{N}]+/gu) || []);
   const queryTokens = normalize(query).match(/[\p{L}\p{N}]+/gu) || [];
-  const requiredTokens = [...new Set(queryTokens.filter(token => token !== "pop" && token !== "funko"))];
+  const requiredTokens = [...new Set(queryTokens.filter(token => token !== "pop" && token !== "funko" && !/^\\d+$/.test(token)))];
   if (!requiredTokens.length) return true;
   return requiredTokens.every(token => titleTokens.has(token));
 }
