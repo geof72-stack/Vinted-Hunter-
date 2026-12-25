@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="CotePop">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=20261225-vision-sticker-check">
+  <link rel="stylesheet" href="styles.css?v=20261225-photo-keywords">
   <title>CotePop</title>
 </head>
 <body>
@@ -52,16 +52,6 @@
           <input id="photoInput" type="file" accept="image/*" hidden>
           <img id="photoPreview" alt="Aperçu de la photo sélectionnée" hidden>
           <button type="button" class="primary photo-analyze" id="photoAnalyzeButton" disabled>Identifier l'objet</button>
-          <div class="vision-checks" aria-label="Critères de contrôle des stickers">
-            <h4>Contrôle des stickers</h4>
-            <label for="visionExpectedStickers">Stickers à rechercher (présence obligatoire)</label>
-            <input id="visionExpectedStickers" maxlength="180" placeholder="Ex. NYCC, Limited Edition">
-            <label for="visionForbiddenStickers">Stickers à exclure (ne doivent pas être présents)</label>
-            <input id="visionForbiddenStickers" maxlength="180" placeholder="Ex. Special Edition, Shared">
-            <p class="field-help">Sépare plusieurs stickers par des virgules. L'IA vérifie uniquement ce qui est lisible sur la photo.</p>
-            <button type="button" class="secondary photo-analyze" id="photoInspectButton" disabled>Vérifier les stickers</button>
-            <div id="photoInspectResults" class="vision-results" aria-live="polite"></div>
-          </div>
           <p id="photoStatus" class="field-help" role="status" aria-live="polite"></p>
         </section>
         <label for="quoteQuery">Mots-clés, modèle ou référence</label>
@@ -123,6 +113,6 @@
     </form>
   </dialog>
   <script src="auth.js?v=20261224-admin-link-fix"></script>
-  <script src="app.js?v=20261225-vision-sticker-check"></script>
+  <script src="app.js?v=20261225-photo-keywords"></script>
 </body>
 </html>
