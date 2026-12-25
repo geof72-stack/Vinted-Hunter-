@@ -136,3 +136,12 @@
 #whatnotApiResults .ebay-quote-main strong{color:#a78bfa}
 #whatnotUsdApiResults .listing-item strong,
 #whatnotApiResults .listing-item strong{color:#c4b5fd}
+
+
+/* Cotes : aligner les noms des plateformes à gauche dans les quatre tuiles */
+.quote-platforms a {
+  box-sizing: border-box;
+  text-align: left;
+  padding: 11px 8px 11px 12px;
+  font-size: clamp(10px, 2.7vw, 13px);
+}
