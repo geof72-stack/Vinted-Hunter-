@@ -145,3 +145,21 @@
   padding: 11px 8px 11px 12px;
   font-size: clamp(10px, 2.7vw, 13px);
 }
+
+
+/* Administration de la bibliothèque de stickers */
+.sticker-admin-card{background:#121d30;border:1px solid #24344d;border-radius:18px;padding:16px;margin-bottom:18px}
+.sticker-admin-card input[type=file]{width:100%;padding:10px;border:1px solid #3a4b64;border-radius:11px;background:#0b1424;color:#cbd5e1}
+.sticker-form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.sticker-library-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 8px}
+.sticker-library-heading h3{margin:0;font-size:16px}
+.sticker-list{display:grid;gap:10px}
+.sticker-item{display:flex;align-items:center;gap:12px;padding:12px;background:#121d30;border:1px solid #24344d;border-radius:14px;min-width:0}
+.sticker-thumb{width:76px;height:76px;object-fit:contain;flex:0 0 76px;background:#0b1424;border-radius:10px}
+.sticker-item-info{display:grid;gap:5px;min-width:0;flex:1}
+.sticker-item-info strong{font-size:16px;color:#67e8f9}
+.sticker-item-info>span{font-size:12px;color:#cbd5e1;overflow-wrap:anywhere}
+.sticker-item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:5px}
+.sticker-item-actions button{padding:8px 10px;font-size:12px}
+.sticker-delete{border:0;border-radius:10px;padding:8px 10px;background:#7f1d1d;color:#fff;font-weight:750}
+@media(max-width:390px){.sticker-item{align-items:flex-start}.sticker-thumb{width:64px;height:64px;flex-basis:64px}.sticker-item-actions button{padding:8px;font-size:11px}}
