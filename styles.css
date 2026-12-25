@@ -136,18 +136,3 @@
 #whatnotApiResults .ebay-quote-main strong{color:#a78bfa}
 #whatnotUsdApiResults .listing-item strong,
 #whatnotApiResults .listing-item strong{color:#c4b5fd}
-
-/* Contrôle visuel des stickers dans CotePop Vision */
-.vision-checks{margin-top:14px;padding-top:12px;border-top:1px solid #26364d}
-.vision-checks h4{margin:0 0 8px;font-size:14px}
-.vision-checks label{margin:10px 0 6px}
-.vision-checks .field-help{margin:7px 0}
-.vision-results{display:grid;gap:8px;margin-top:10px}
-.vision-summary{margin:4px 0;font-size:13px;font-weight:800;color:#e2e8f0}
-.vision-check-row{display:grid;grid-template-columns:1fr auto;gap:5px 10px;padding:10px;border:1px solid #34465f;border-radius:10px;background:#111c2e}
-.vision-check-row strong{font-size:13px;overflow-wrap:anywhere}
-.vision-check-row small{grid-column:1/-1;color:#94a3b8;line-height:1.4}
-.vision-status{font-size:11px;font-weight:800;white-space:nowrap}
-.vision-status.present{color:#86efac}
-.vision-status.absent{color:#fca5a5}
-.vision-status.uncertain{color:#fcd34d}
