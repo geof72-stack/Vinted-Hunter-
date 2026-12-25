@@ -486,6 +486,7 @@ function setSelectedPhoto(file) {
   selectedPhoto = file || null;
   photoPreview.hidden = !selectedPhoto;
   photoAnalyzeButton.disabled = !selectedPhoto;
+  if (photoInspectButton) photoInspectButton.disabled = !selectedPhoto;
   photoStatus.textContent = selectedPhoto ? "Photo prête. Tu peux lancer l'identification." : "";
   if (selectedPhoto) {
     const previewUrl = URL.createObjectURL(selectedPhoto);
@@ -525,6 +526,87 @@ photoAnalyzeButton.addEventListener("click", async () => {
   } finally {
     photoAnalyzeButton.disabled = !selectedPhoto;
     photoAnalyzeButton.textContent = "Identifier l'objet";
+  }
+});
+
+// Contrôle visuel ciblé des stickers et éditions.
+const photoInspectButton = document.getElementById("photoInspectButton");
+const photoInspectResults = document.getElementById("photoInspectResults");
+const visionExpectedStickers = document.getElementById("visionExpectedStickers");
+const visionForbiddenStickers = document.getElementById("visionForbiddenStickers");
+
+function parseVisionStickerList(value) {
+  return String(value || "").split(",").map(value => value.trim()).filter(Boolean).slice(0, 10);
+}
+
+function renderVisionInspection(data) {
+  const labels = {
+    present: "Présent",
+    absent: "Absent",
+    uncertain: "Impossible à vérifier"
+  };
+  const rows = Array.isArray(data.checks) ? data.checks : [];
+  const summary = data.overall_status === "pass"
+    ? "Tous les critères sont conformes"
+    : data.overall_status === "fail"
+      ? "Un ou plusieurs critères ne sont pas conformes"
+      : "Vérification partielle : certains détails sont illisibles";
+  photoInspectResults.replaceChildren();
+  const heading = document.createElement("p");
+  heading.className = "vision-summary";
+  heading.textContent = summary;
+  photoInspectResults.appendChild(heading);
+  rows.forEach(check => {
+    const row = document.createElement("div");
+    row.className = "vision-check-row";
+    const title = document.createElement("strong");
+    title.textContent = check.sticker || "Sticker demandé";
+    const status = document.createElement("span");
+    status.className = "vision-status " + (check.status || "uncertain");
+    status.textContent = labels[check.status] || labels.uncertain;
+    const note = document.createElement("small");
+    note.textContent = check.details || "Aucun détail supplémentaire.";
+    row.append(title, status, note);
+    photoInspectResults.appendChild(row);
+  });
+  if (data.notes) {
+    const note = document.createElement("p");
+    note.className = "field-help";
+    note.textContent = data.notes;
+    photoInspectResults.appendChild(note);
+  }
+}
+
+photoInspectButton.addEventListener("click", async () => {
+  if (!selectedPhoto) return;
+  const expected = parseVisionStickerList(visionExpectedStickers.value);
+  const forbidden = parseVisionStickerList(visionForbiddenStickers.value);
+  if (!expected.length && !forbidden.length) {
+    photoInspectResults.textContent = "Indique au moins un sticker à rechercher ou à exclure.";
+    return;
+  }
+  photoInspectButton.disabled = true;
+  photoInspectButton.textContent = "Vérification en cours…";
+  photoInspectResults.textContent = "L'IA examine les stickers visibles sur la photo…";
+  try {
+    const imageData = await readAndResizePhoto(selectedPhoto);
+    const response = await fetch(`${VISION_WORKER_URL}/inspect`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        image: imageData,
+        expected_stickers: expected,
+        forbidden_stickers: forbidden
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
+    renderVisionInspection(data);
+  } catch (error) {
+    photoInspectResults.textContent = `Vérification impossible : ${error.message}. Vérifie que le Worker cotepop-vision est déployé.`;
+  } finally {
+    photoInspectButton.disabled = !selectedPhoto;
+    photoInspectButton.textContent = "Vérifier les stickers";
   }
 });
 
