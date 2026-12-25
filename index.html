@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="CotePop">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=20261225-platform-left">
+  <link rel="stylesheet" href="styles.css?v=20261225-sticker-admin">
   <title>CotePop</title>
 </head>
 <body>
@@ -22,7 +22,7 @@
       <img class="brand-logo" src="icons/cotepop-brand.png" alt="Logo CotePop">
     </header>
 
-    <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button></nav>
+    <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button><button type="button" class="tab-btn" data-tab="stickers" id="stickersTab" hidden>Stickers</button></nav>
     <section id="searchesPanel">
     <section class="summary" aria-label="Résumé">
       <div><span class="muted">Recherches actives</span><strong id="activeCount">1</strong></div>
@@ -88,6 +88,28 @@
       </div>
 
     </section>
+    <section id="stickersPanel" hidden>
+      <div class="section-head"><div><h2>Bibliothèque de stickers</h2><p class="muted">Ajoute les images de référence et associe chaque sticker à son mot-clé.</p></div></div>
+      <div class="sticker-admin-card">
+        <form id="stickerForm">
+          <input type="hidden" id="stickerId">
+          <label for="stickerKeyword">Mot-clé (ex. NYCC)</label>
+          <input id="stickerKeyword" maxlength="40" required placeholder="NYCC">
+          <label for="stickerDisplayName">Nom affiché</label>
+          <input id="stickerDisplayName" maxlength="80" required placeholder="New York Comic Con">
+          <label for="stickerImage">Image du sticker</label>
+          <input id="stickerImage" type="file" accept="image/*">
+          <p class="field-help" id="stickerImageHelp">Choisis une image nette du sticker. Obligatoire lors d'un ajout.</p>
+          <div class="sticker-form-actions">
+            <button type="submit" class="primary" id="saveStickerButton">Ajouter le sticker</button>
+            <button type="button" class="secondary" id="cancelStickerEdit" hidden>Annuler la modification</button>
+          </div>
+        </form>
+      </div>
+      <div class="sticker-library-heading"><h3>Stickers enregistrés</h3><button type="button" class="secondary" id="reloadStickers">Actualiser</button></div>
+      <p id="stickerAdminStatus" class="field-help" role="status" aria-live="polite"></p>
+      <div id="stickerList" class="sticker-list" aria-live="polite"></div>
+    </section>
     <footer>CotePop · Tes recherches restent enregistrées sur cet appareil.<span class="app-version">Version 2.1</span></footer>
   </main>
 
@@ -113,6 +135,6 @@
     </form>
   </dialog>
   <script src="auth.js?v=20261224-admin-link-fix"></script>
-  <script src="app.js?v=20261225-photo-keywords"></script>
+  <script src="app.js?v=20261225-sticker-admin"></script>
 </body>
 </html>
