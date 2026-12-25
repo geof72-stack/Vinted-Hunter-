@@ -573,7 +573,7 @@ function getEbayStats(payload, currency) {
   // Pour les recherches NYCC/SDCC, écarter les annonces contenant « shared ».
   const isComicConSearch = /\b(?:NYCC|SDCC)\b/i.test(String(quoteQuery.value || ""));
   const items = (payload?.items || [])
-    .filter(item => !/\\blots?\\b/i.test(String(item?.title || "")))
+    .filter(item => !/\blots?\b/i.test(String(item?.title || "")))
     .filter(item => ebayTitleMatchesAllKeywords(item?.title, quoteQuery.value))
     .filter(item => !isComicConSearch || !/\bshared\b/i.test(String(item?.title || "")))
     .filter(item => item && item.price != null && (!item.currency || item.currency === currency))
@@ -824,7 +824,7 @@ async function fetchEbayQuotes(query) {
   // Même requête pour eBay France, US et Europe : « Pop » + mots-clés.
   // On la reconstruit ici explicitement pour ne pas dépendre du filtre Vinted.
   const ebayQuery = normalizeQueryTerms(["Pop", quoteQuery.value].filter(Boolean).join(" "));
-  endpoint.searchParams.set("q", `${ebayQuery} -lot -lots`);
+  endpoint.searchParams.set("q", ebayQuery);
   endpoint.searchParams.set("limit", "50");
   endpoint.searchParams.set("marketplaces", "EBAY_FR,EBAY_US,EBAY_DE,EBAY_IT,EBAY_ES,EBAY_NL,EBAY_BE");
   const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
