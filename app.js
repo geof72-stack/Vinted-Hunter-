@@ -540,11 +540,7 @@ function parseVisionStickerList(value) {
 }
 
 function renderVisionInspection(data) {
-  const labels = {
-    present: "Présent",
-    absent: "Absent",
-    uncertain: "Impossible à vérifier"
-  };
+
   const rows = Array.isArray(data.checks) ? data.checks : [];
   const summary = data.overall_status === "pass"
     ? "Tous les critères sont conformes"
@@ -562,8 +558,15 @@ function renderVisionInspection(data) {
     const title = document.createElement("strong");
     title.textContent = check.sticker || "Sticker demandé";
     const status = document.createElement("span");
-    status.className = "vision-status " + (check.status || "uncertain");
-    status.textContent = labels[check.status] || labels.uncertain;
+    const requirement = check.requirement === "forbidden" ? "forbidden" : "expected";
+    const rawStatus = ["present", "absent", "uncertain"].includes(check.status) ? check.status : "uncertain";
+    const compliant = rawStatus !== "uncertain" && (requirement === "expected" ? rawStatus === "present" : rawStatus === "absent");
+    status.className = "vision-status " + (rawStatus === "uncertain" ? "uncertain" : compliant ? "present" : "absent");
+    status.textContent = rawStatus === "uncertain"
+      ? "Impossible à vérifier"
+      : requirement === "expected"
+        ? (rawStatus === "present" ? "Présent ✓" : "Absent ✕")
+        : (rawStatus === "present" ? "Présent — à exclure" : "Absent ✓");
     const note = document.createElement("small");
     note.textContent = check.details || "Aucun détail supplémentaire.";
     row.append(title, status, note);
