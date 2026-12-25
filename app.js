@@ -486,7 +486,6 @@ function setSelectedPhoto(file) {
   selectedPhoto = file || null;
   photoPreview.hidden = !selectedPhoto;
   photoAnalyzeButton.disabled = !selectedPhoto;
-  if (photoInspectButton) photoInspectButton.disabled = !selectedPhoto;
   photoStatus.textContent = selectedPhoto ? "Photo prête. Tu peux lancer l'identification." : "";
   if (selectedPhoto) {
     const previewUrl = URL.createObjectURL(selectedPhoto);
@@ -515,101 +514,22 @@ photoAnalyzeButton.addEventListener("click", async () => {
     if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
     if (!data.search_query) throw new Error("L'IA n'a pas trouvé de mots-clés fiables. Essaie une photo plus nette.");
     photoGenericSearch = true;
-    quoteQuery.value = cleanPhotoSearchQuery(data.search_query);
+    const generatedKeywords = [
+      data.item_name,
+      data.reference,
+      data.sticker
+    ].map(value => String(value || "").trim()).filter(Boolean).join(" ");
+    quoteQuery.value = cleanPhotoSearchQuery(generatedKeywords || data.search_query);
     updateQuoteLinks();
     const confidence = Number.isFinite(Number(data.confidence)) ? Math.round(Number(data.confidence) * 100) : null;
     const details = [data.brand, data.model, data.reference].filter(Boolean).join(" · ");
-    photoStatus.textContent = `Objet identifié : ${data.item_name || details || data.search_query}${details && data.item_name ? " — " + details : ""}. ${confidence === null ? "" : "Confiance estimée : " + confidence + "%. " }Vérifie les mots-clés puis appuie sur « Calculer les cotes ».`;
+    photoStatus.textContent = `Mots-clés générés : ${quoteQuery.value}. Vérifie-les puis appuie sur « Calculer les cotes ».`;
     quoteQuery.focus();
   } catch (error) {
     photoStatus.textContent = `Identification impossible : ${error.message}. Vérifie que le Worker cotepop-vision est déployé et que sa clé OPENAI_API_KEY est configurée.`;
   } finally {
     photoAnalyzeButton.disabled = !selectedPhoto;
     photoAnalyzeButton.textContent = "Identifier l'objet";
-  }
-});
-
-// Contrôle visuel ciblé des stickers et éditions.
-const photoInspectButton = document.getElementById("photoInspectButton");
-const photoInspectResults = document.getElementById("photoInspectResults");
-const visionExpectedStickers = document.getElementById("visionExpectedStickers");
-const visionForbiddenStickers = document.getElementById("visionForbiddenStickers");
-
-function parseVisionStickerList(value) {
-  return String(value || "").split(",").map(value => value.trim()).filter(Boolean).slice(0, 10);
-}
-
-function renderVisionInspection(data) {
-
-  const rows = Array.isArray(data.checks) ? data.checks : [];
-  const summary = data.overall_status === "pass"
-    ? "Tous les critères sont conformes"
-    : data.overall_status === "fail"
-      ? "Un ou plusieurs critères ne sont pas conformes"
-      : "Vérification partielle : certains détails sont illisibles";
-  photoInspectResults.replaceChildren();
-  const heading = document.createElement("p");
-  heading.className = "vision-summary";
-  heading.textContent = summary;
-  photoInspectResults.appendChild(heading);
-  rows.forEach(check => {
-    const row = document.createElement("div");
-    row.className = "vision-check-row";
-    const title = document.createElement("strong");
-    title.textContent = check.sticker || "Sticker demandé";
-    const status = document.createElement("span");
-    const requirement = check.requirement === "forbidden" ? "forbidden" : "expected";
-    const rawStatus = ["present", "absent", "uncertain"].includes(check.status) ? check.status : "uncertain";
-    const compliant = rawStatus !== "uncertain" && (requirement === "expected" ? rawStatus === "present" : rawStatus === "absent");
-    status.className = "vision-status " + (rawStatus === "uncertain" ? "uncertain" : compliant ? "present" : "absent");
-    status.textContent = rawStatus === "uncertain"
-      ? "Impossible à vérifier"
-      : requirement === "expected"
-        ? (rawStatus === "present" ? "Présent ✓" : "Absent ✕")
-        : (rawStatus === "present" ? "Présent — à exclure" : "Absent ✓");
-    const note = document.createElement("small");
-    note.textContent = check.details || "Aucun détail supplémentaire.";
-    row.append(title, status, note);
-    photoInspectResults.appendChild(row);
-  });
-  if (data.notes) {
-    const note = document.createElement("p");
-    note.className = "field-help";
-    note.textContent = data.notes;
-    photoInspectResults.appendChild(note);
-  }
-}
-
-photoInspectButton.addEventListener("click", async () => {
-  if (!selectedPhoto) return;
-  const expected = parseVisionStickerList(visionExpectedStickers.value);
-  const forbidden = parseVisionStickerList(visionForbiddenStickers.value);
-  if (!expected.length && !forbidden.length) {
-    photoInspectResults.textContent = "Indique au moins un sticker à rechercher ou à exclure.";
-    return;
-  }
-  photoInspectButton.disabled = true;
-  photoInspectButton.textContent = "Vérification en cours…";
-  photoInspectResults.textContent = "L'IA examine les stickers visibles sur la photo…";
-  try {
-    const imageData = await readAndResizePhoto(selectedPhoto);
-    const response = await fetch(`${VISION_WORKER_URL}/inspect`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({
-        image: imageData,
-        expected_stickers: expected,
-        forbidden_stickers: forbidden
-      })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
-    renderVisionInspection(data);
-  } catch (error) {
-    photoInspectResults.textContent = `Vérification impossible : ${error.message}. Vérifie que le Worker cotepop-vision est déployé.`;
-  } finally {
-    photoInspectButton.disabled = !selectedPhoto;
-    photoInspectButton.textContent = "Vérifier les stickers";
   }
 });
 
