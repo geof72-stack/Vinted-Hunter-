@@ -52,6 +52,16 @@
           <input id="photoInput" type="file" accept="image/*" hidden>
           <img id="photoPreview" alt="Aperçu de la photo sélectionnée" hidden>
           <button type="button" class="primary photo-analyze" id="photoAnalyzeButton" disabled>Identifier l'objet</button>
+          <div class="vision-checks" aria-label="Critères de contrôle des stickers">
+            <h4>Contrôle des stickers</h4>
+            <label for="visionExpectedStickers">Stickers à rechercher (présence obligatoire)</label>
+            <input id="visionExpectedStickers" maxlength="180" placeholder="Ex. NYCC, Limited Edition">
+            <label for="visionForbiddenStickers">Stickers à exclure (ne doivent pas être présents)</label>
+            <input id="visionForbiddenStickers" maxlength="180" placeholder="Ex. Special Edition, Shared">
+            <p class="field-help">Sépare plusieurs stickers par des virgules. L'IA vérifie uniquement ce qui est lisible sur la photo.</p>
+            <button type="button" class="secondary photo-analyze" id="photoInspectButton" disabled>Vérifier les stickers</button>
+            <div id="photoInspectResults" class="vision-results" aria-live="polite"></div>
+          </div>
           <p id="photoStatus" class="field-help" role="status" aria-live="polite"></p>
         </section>
         <label for="quoteQuery">Mots-clés, modèle ou référence</label>
