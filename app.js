@@ -361,7 +361,6 @@ document.getElementById("deleteBtn").addEventListener("click", () => {
 });
 
 // Bibliothèque centralisée de stickers : interface réservée aux administrateurs.
-const VISION_WORKER_URL = "https://cotepop-vision.geoffray72-belliot.workers.dev";
 const stickersTab = document.getElementById("stickersTab");
 const stickersPanel = document.getElementById("stickersPanel");
 const stickerForm = document.getElementById("stickerForm");
