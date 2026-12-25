@@ -360,13 +360,172 @@ document.getElementById("deleteBtn").addEventListener("click", () => {
   if (id && confirm("Supprimer cette recherche ?")) { searches = searches.filter(search => search.id !== id); save(); editor.close(); }
 });
 
+// Bibliothèque centralisée de stickers : interface réservée aux administrateurs.
+const VISION_WORKER_URL = "https://cotepop-vision.geoffray72-belliot.workers.dev";
+const stickersTab = document.getElementById("stickersTab");
+const stickersPanel = document.getElementById("stickersPanel");
+const stickerForm = document.getElementById("stickerForm");
+const stickerList = document.getElementById("stickerList");
+const stickerStatus = document.getElementById("stickerAdminStatus");
+const stickerImageInput = document.getElementById("stickerImage");
+let stickerImageUrls = [];
+
+function stickerToken() {
+  return sessionStorage.getItem("cotepop_session_token") || "";
+}
+function stickerHeaders(extra = {}) {
+  return { ...extra, "Authorization": "Bearer " + stickerToken() };
+}
+function revokeStickerImages() {
+  stickerImageUrls.forEach(url => URL.revokeObjectURL(url));
+  stickerImageUrls = [];
+}
+function resetStickerForm() {
+  stickerForm.reset();
+  document.getElementById("stickerId").value = "";
+  document.getElementById("saveStickerButton").textContent = "Ajouter le sticker";
+  document.getElementById("cancelStickerEdit").hidden = true;
+  document.getElementById("stickerImageHelp").textContent = "Choisis une image nette du sticker. Obligatoire lors d'un ajout.";
+}
+async function stickerRequest(path, options = {}) {
+  const response = await fetch(VISION_WORKER_URL + path, {
+    ...options,
+    headers: stickerHeaders(options.headers || {})
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.error || data.success === false) {
+    throw new Error(data.details || data.error || "Erreur HTTP " + response.status);
+  }
+  return data;
+}
+async function loadStickerImage(sticker) {
+  const response = await fetch(VISION_WORKER_URL + "/stickers/" + encodeURIComponent(sticker.id) + "/image", {
+    headers: stickerHeaders()
+  });
+  if (!response.ok) throw new Error("Image indisponible");
+  const url = URL.createObjectURL(await response.blob());
+  stickerImageUrls.push(url);
+  return url;
+}
+async function renderStickerLibrary() {
+  stickerStatus.textContent = "Chargement de la bibliothèque…";
+  stickerList.innerHTML = "";
+  revokeStickerImages();
+  try {
+    const data = await stickerRequest("/stickers");
+    const stickers = Array.isArray(data.stickers) ? data.stickers : [];
+    stickerStatus.textContent = stickers.length ? stickers.length + " sticker(s) enregistré(s)." : "La bibliothèque est vide. Ajoute ton premier sticker.";
+    for (const sticker of stickers) {
+      const card = document.createElement("article");
+      card.className = "sticker-item";
+      const image = document.createElement("img");
+      image.alt = "Sticker " + (sticker.keyword || "");
+      image.className = "sticker-thumb";
+      image.src = "";
+      const info = document.createElement("div");
+      info.className = "sticker-item-info";
+      const keyword = document.createElement("strong");
+      keyword.textContent = sticker.keyword || "";
+      const displayName = document.createElement("span");
+      displayName.textContent = sticker.display_name || "";
+      const actions = document.createElement("div");
+      actions.className = "sticker-item-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "secondary";
+      edit.textContent = "Modifier";
+      edit.addEventListener("click", () => {
+        document.getElementById("stickerId").value = sticker.id;
+        document.getElementById("stickerKeyword").value = sticker.keyword || "";
+        document.getElementById("stickerDisplayName").value = sticker.display_name || "";
+        stickerImageInput.value = "";
+        document.getElementById("saveStickerButton").textContent = "Enregistrer les modifications";
+        document.getElementById("cancelStickerEdit").hidden = false;
+        document.getElementById("stickerImageHelp").textContent = "Laisse vide pour conserver l'image actuelle, ou choisis une nouvelle image.";
+        stickerForm.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "sticker-delete";
+      remove.textContent = "Supprimer";
+      remove.addEventListener("click", async () => {
+        if (!confirm("Supprimer le sticker " + (sticker.keyword || "") + " ?")) return;
+        remove.disabled = true;
+        try {
+          await stickerRequest("/stickers/" + encodeURIComponent(sticker.id), { method: "DELETE" });
+          stickerStatus.textContent = "Sticker supprimé.";
+          await renderStickerLibrary();
+        } catch (error) {
+          stickerStatus.textContent = "Suppression impossible : " + error.message;
+          remove.disabled = false;
+        }
+      });
+      actions.append(edit, remove);
+      info.append(keyword, displayName, actions);
+      card.append(image, info);
+      stickerList.append(card);
+      try { image.src = await loadStickerImage(sticker); }
+      catch (_) { image.alt = "Image non disponible"; }
+    }
+  } catch (error) {
+    stickerStatus.textContent = "Impossible de charger la bibliothèque : " + error.message;
+  }
+}
+if (String(window.COTEPOP_USER_ROLE || "").toLowerCase() === "admin") {
+  stickersTab.hidden = false;
+}
+document.getElementById("reloadStickers").addEventListener("click", renderStickerLibrary);
+document.getElementById("cancelStickerEdit").addEventListener("click", resetStickerForm);
+stickerForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const id = document.getElementById("stickerId").value;
+  const keyword = document.getElementById("stickerKeyword").value.trim().toUpperCase();
+  const displayName = document.getElementById("stickerDisplayName").value.trim();
+  const image = stickerImageInput.files && stickerImageInput.files[0];
+  if (!id && !image) {
+    stickerStatus.textContent = "Sélectionne une image pour ajouter un sticker.";
+    return;
+  }
+  if (image && image.size > 3 * 1024 * 1024) {
+    stickerStatus.textContent = "L'image dépasse 3 Mo. Choisis un fichier plus léger.";
+    return;
+  }
+  const button = document.getElementById("saveStickerButton");
+  button.disabled = true;
+  button.textContent = "Enregistrement…";
+  stickerStatus.textContent = "Enregistrement du sticker…";
+  try {
+    const body = new FormData();
+    body.append("keyword", keyword);
+    body.append("display_name", displayName);
+    if (image) body.append("image", image, image.name);
+    await stickerRequest(id ? "/stickers/" + encodeURIComponent(id) : "/stickers", {
+      method: id ? "PUT" : "POST",
+      body
+    });
+    resetStickerForm();
+    stickerStatus.textContent = "Sticker enregistré.";
+    await renderStickerLibrary();
+  } catch (error) {
+    stickerStatus.textContent = "Enregistrement impossible : " + error.message;
+  } finally {
+    button.disabled = false;
+    if (document.getElementById("stickerId").value) button.textContent = "Enregistrer les modifications";
+    else button.textContent = "Ajouter le sticker";
+  }
+});
+
 // Navigation entre Recherches et Cotes
 const searchesPanel = document.getElementById("searchesPanel");
 const quotesPanel = document.getElementById("quotesPanel");
 document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener("click", () => {
-  const quotes = button.dataset.tab === "quotes";
-  searchesPanel.hidden = quotes; quotesPanel.hidden = !quotes;
-  document.querySelectorAll(".tab-btn").forEach(tab => tab.classList.toggle("active", tab === button));
+  const tab = button.dataset.tab;
+  if (tab === "stickers" && String(window.COTEPOP_USER_ROLE || "").toLowerCase() !== "admin") return;
+  searchesPanel.hidden = tab !== "searches";
+  quotesPanel.hidden = tab !== "quotes";
+  stickersPanel.hidden = tab !== "stickers";
+  document.querySelectorAll(".tab-btn").forEach(item => item.classList.toggle("active", item === button));
+  if (tab === "stickers") renderStickerLibrary();
 }));
 
 // Recherche Cotes : liens directs et estimation automatique des prix eBay.
