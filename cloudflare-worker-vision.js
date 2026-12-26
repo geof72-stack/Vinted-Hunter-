@@ -365,7 +365,7 @@ async function clearHistory(env, origin, user) {
 function collectionIdentityKey(license, itemName, reference, sticker) {
   const normalize = value => String(value || "")
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("fr")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
@@ -379,7 +379,7 @@ async function addCollectionItem(request, env, origin, user) {
   const imageData = form.get("image");
   const original = form.get("original_image");
   if (typeof imageData !== "string" || imageData.length > MAX_AI_IMAGE_CHARS ||
-      !/^data:image\\/(jpeg|jpg|png|webp);base64,/i.test(imageData)) {
+      !/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(imageData)) {
     return errorResponse("Image d'analyse absente ou invalide. Formats acceptés : JPEG, PNG ou WEBP.", 400, origin);
   }
   if (!(original instanceof File) || !String(original.type || "").toLowerCase().startsWith("image/")) {
@@ -614,7 +614,7 @@ export default {
         const user = await authenticate(request, env);
         if (!user) return errorResponse("Session expirée. Reconnecte-toi à CotePop.", 401, origin);
         if (url.pathname === "/collection" && request.method === "GET") return getCollection(request, env, origin, user);
-        const match = url.pathname.match(/^\\/collection\\/([^/]+)(?:\\/image)?$/);
+        const match = url.pathname.match(/^\/collection\/([^/]+)(?:\/image)?$/);
         if (!match) return errorResponse("Not found", 404, origin);
         const id = decodeURIComponent(match[1]);
         if (url.pathname.endsWith("/image") && request.method === "GET") return getCollectionImage(env, origin, user, id);
