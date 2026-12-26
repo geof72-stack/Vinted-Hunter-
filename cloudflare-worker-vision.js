@@ -447,9 +447,9 @@ async function getCollection(request, env, origin, user) {
   const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
   let result;
   if (q) {
-    const like = "%" + q.replace(/[\\\\%_]/g, "\\\\async function stickerRoutes(request, env, origin, url) {") + "%";
+    const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
     result = await env.DB.prepare(
-      "SELECT id, license, item_name, reference, sticker, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? AND (license LIKE ? ESCAPE '\\\\' OR item_name LIKE ? ESCAPE '\\\\' OR reference LIKE ? ESCAPE '\\\\' OR sticker LIKE ? ESCAPE '\\\\' OR search_query LIKE ? ESCAPE '\\\\') ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
+      "SELECT id, license, item_name, reference, sticker, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? AND (license LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
     ).bind(user.id, like, like, like, like, like).all();
   } else {
     result = await env.DB.prepare(
