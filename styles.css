@@ -214,3 +214,10 @@
 .collection-quote-row strong{font-size:14px}
 .collection-quote-row small{grid-column:1/-1}
 .collection-quote-note{margin:3px 0 0;font-size:11px;line-height:1.45;color:#9aaabd}
+
+.collection-grand-total{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 22px;padding:17px 18px;border:1px solid #2b405b;border-radius:16px;background:#172236}
+.collection-grand-total span{font-size:15px;font-weight:600;color:var(--text-secondary,#aab8ca)}
+.collection-grand-total strong{font-size:22px;font-weight:800;color:#67e8f9;text-align:right;white-space:nowrap}
+.collection-category-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.collection-license-total{font-size:17px;font-weight:800;color:#67e8f9;white-space:nowrap}
+@media(max-width:420px){.collection-grand-total{padding:14px 12px}.collection-grand-total span{font-size:13px}.collection-grand-total strong{font-size:19px}.collection-license-total{font-size:15px}}
