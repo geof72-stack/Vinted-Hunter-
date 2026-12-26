@@ -154,13 +154,21 @@ async function callVisionAI(env, imageData, references) {
     { type: "input_text", text: SYSTEM_PROMPT },
     { type: "input_image", image_url: imageData, detail: "high" }
   ];
+
   for (const reference of references) {
     content.push({
       type: "input_text",
-      text: "Image de référence de sticker classée " + reference.keyword + " (" + reference.display_name + "). Utilise-la uniquement pour comparer le sticker visible."
+      text: "Image de référence de sticker classée " + reference.keyword +
+        " (" + reference.display_name +
+        "). Utilise-la uniquement pour comparer le sticker visible."
     });
-    content.push({ type: "input_image", image_url: reference.data_url, detail: "high" });
+    content.push({
+      type: "input_image",
+      image_url: reference.data_url,
+      detail: "high"
+    });
   }
+
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
@@ -170,20 +178,61 @@ async function callVisionAI(env, imageData, references) {
     body: JSON.stringify({
       model: OPENAI_MODEL,
       store: false,
-      input: [{ role: "user", content }]
+      input: [{ role: "user", content }],
+      text: {
+        format: { type: "json_object" }
+      }
     })
   });
+
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error?.message || "Erreur OpenAI HTTP " + response.status);
+
+  if (!response.ok) {
+    throw new Error(
+      data?.error?.message || "Erreur OpenAI HTTP " + response.status
+    );
+  }
+
+  if (data.status === "incomplete") {
+    throw new Error(
+      "Réponse OpenAI incomplète : " +
+      (data.incomplete_details?.reason || "réessaie avec une photo plus nette.")
+    );
+  }
+
+  if (data.status === "failed") {
+    throw new Error(
+      data.error?.message || "La génération OpenAI a échoué."
+    );
+  }
+
   const output = data.output_text || (data.output || [])
     .flatMap(item => item.content || [])
     .filter(item => item.type === "output_text")
     .map(item => item.text)
     .join("\n");
-  const cleaned = String(output).trim()
-    .replace(/^\x60{3}(?:json)?\s*/i, "")
-    .replace(/\s*\x60{3}$/i, "");
-  return JSON.parse(cleaned);
+
+  const cleaned = String(output || "").trim();
+
+  if (!cleaned) {
+    throw new Error("OpenAI n'a retourné aucun contenu exploitable.");
+  }
+
+  try {
+    const parsed = JSON.parse(cleaned);
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("La réponse JSON n'est pas un objet.");
+    }
+
+    return parsed;
+  } catch (error) {
+    throw new Error(
+      "Réponse de l'IA non conforme au format JSON : " +
+      (error?.message || String(error)) +
+      ". Réessaie avec la même photo."
+    );
+  }
 }
 async function trimUserHistory(env, userId) {
   const result = await env.DB.prepare(
