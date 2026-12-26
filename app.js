@@ -822,7 +822,7 @@ clearHistoryButton.addEventListener("click", async () => {
 
 
 // Ma Collection : espace privé synchronisé avec Cloudflare D1 et les photos R2.
-const collectionPanel = document.getElementById("collectionPanel");
+
 const collectionList = document.getElementById("collectionList");
 const collectionStatus = document.getElementById("collectionStatus");
 const collectionAddStatus = document.getElementById("collectionAddStatus");
