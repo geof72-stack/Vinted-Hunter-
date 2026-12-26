@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="CotePop">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=20261226-history">
+  <link rel="stylesheet" href="styles.css?v=20261226-v22-collection">
   <title>CotePop</title>
 </head>
 <body>
@@ -22,7 +22,7 @@
       <img class="brand-logo" src="icons/cotepop-brand.png" alt="Logo CotePop">
     </header>
 
-    <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button><button type="button" class="tab-btn" data-tab="history">Historique</button><button type="button" class="tab-btn" data-tab="stickers" id="stickersTab" hidden>Stickers</button></nav>
+    <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button><button type="button" class="tab-btn" data-tab="history">Historique</button><button type="button" class="tab-btn" data-tab="collection">Ma Collection</button><button type="button" class="tab-btn" data-tab="stickers" id="stickersTab" hidden>Stickers</button></nav>
     <section id="searchesPanel">
     <section class="summary" aria-label="Résumé">
       <div><span class="muted">Recherches actives</span><strong id="activeCount">1</strong></div>
@@ -95,6 +95,25 @@
       <p id="historyStatus" class="field-help" role="status" aria-live="polite"></p>
       <div id="historyList" class="history-list" aria-live="polite"></div>
     </section>
+    <section id="collectionPanel" hidden>
+      <div class="section-head"><div><h2>Ma Collection</h2><p class="muted">Photographie tes boîtes : CotePop identifie les Pops et les classe par licence. Les doublons sont refusés.</p></div></div>
+      <div class="collection-add-card">
+        <div class="collection-photo-actions">
+          <button type="button" class="primary" id="collectionCameraButton">📷 Photographier une Pop</button>
+          <button type="button" class="secondary" id="collectionGalleryButton">🖼️ Choisir une photo</button>
+        </div>
+        <input id="collectionCameraInput" type="file" accept="image/*" capture="environment" hidden>
+        <input id="collectionGalleryInput" type="file" accept="image/*" hidden>
+        <img id="collectionPhotoPreview" alt="Aperçu de la Pop à ajouter" hidden>
+        <button type="button" class="primary collection-save-button" id="collectionAddButton" disabled>Identifier et ajouter à ma collection</button>
+        <p id="collectionAddStatus" class="field-help" role="status" aria-live="polite"></p>
+      </div>
+      <div class="collection-summary"><strong id="collectionCount">0</strong><span class="muted">Pop(s) dans ta collection</span></div>
+      <label class="history-search-label" for="collectionSearchInput">Rechercher dans ma collection</label>
+      <input id="collectionSearchInput" class="history-search-input" type="search" maxlength="100" placeholder="Licence, personnage, numéro ou sticker…">
+      <p id="collectionStatus" class="field-help" role="status" aria-live="polite"></p>
+      <div id="collectionList" class="collection-list" aria-live="polite"></div>
+    </section>
     <section id="stickersPanel" hidden>
       <div class="section-head"><div><h2>Bibliothèque de stickers</h2><p class="muted">Ajoute les images de référence et associe chaque sticker à son mot-clé.</p></div></div>
       <div class="sticker-admin-card">
@@ -117,7 +136,7 @@
       <p id="stickerAdminStatus" class="field-help" role="status" aria-live="polite"></p>
       <div id="stickerList" class="sticker-list" aria-live="polite"></div>
     </section>
-    <footer>CotePop · Tes recherches restent enregistrées sur cet appareil.<span class="app-version">Version 2.1</span></footer>
+    <footer>CotePop · Tes recherches restent enregistrées sur cet appareil.<span class="app-version">Version 2.2</span></footer>
   </main>
 
   <dialog id="editor">
@@ -142,6 +161,6 @@
     </form>
   </dialog>
   <script src="auth.js?v=20261224-admin-link-fix"></script>
-  <script src="app.js?v=20261226-history"></script>
+  <script src="app.js?v=20261226-v22-collection"></script>
 </body>
 </html>
