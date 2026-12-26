@@ -85,6 +85,23 @@ function normalizeQueryTerms(value) {
   // Au lancement de la recherche seulement, « + » devient un séparateur de mots.
   return normalizeSearchTerms(String(value || "").replace(/\+/g, " "));
 }
+
+function removeParentheticalInfo(value) {
+  return normalizeSearchTerms(String(value || "").replace(/\([^)]*\)/g, " ").replace(/[\[\]{}]/g, " "));
+}
+
+function buildThreeVintedQueries(value) {
+  const clean = removeParentheticalInfo(value);
+  const words = clean.split(/\s+/).filter(Boolean);
+  const stickerPattern = /^(CCXP|NYCC|SDCC|ECCC|C2E2|ECC|MANILA|AFRICA|CONVENTION)$/i;
+  const sticker = words.filter(word => stickerPattern.test(word)).join(" ");
+  const reference = words.find(word => /^#?\d{1,6}[A-Z]?$/i.test(word)) || "";
+  const characterWords = words.filter(word => !stickerPattern.test(word) && word !== reference && !/^(funko|pop|funko-pop)$/i.test(word));
+  const fullName = characterWords.join(" ");
+  const identity = characterWords.length ? characterWords[characterWords.length - 1] : "";
+  const variants = sticker ? [[identity, reference, sticker], [identity, sticker], [fullName, sticker]] : [[clean]];
+  return variants.map(parts => vintedSearchTerms(parts.filter(Boolean).join(" "))).filter((query, index, all) => query && all.indexOf(query) === index);
+}
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
@@ -99,7 +116,7 @@ function marketplaceKeywords(item) {
   // Sur eBay et Leboncoin, les marques sont ajoutées aux mots-clés
   // car ces plateformes n'utilisent pas les identifiants de marque Vinted.
   // Les marques doivent apparaître avant les mots-clés sur eBay et Leboncoin.
-  const terms = [...(item.brands || []).map(brand => brand.name || ""), item.keywords || ""]
+  const terms = [...(item.brands || []).map(brand => removeParentheticalInfo(brand.name || "")), removeParentheticalInfo(item.keywords || "")]
     .map(normalizeQueryTerms).filter(Boolean);
   const unique = [];
   for (const term of terms) {
@@ -147,7 +164,7 @@ function vintedUrl(item) {
   // Les deux marques Funko et Funko Pop sont toujours appliquées à Vinted,
   // sans afficher de cases à cocher dans le formulaire.
   const defaultBrandIds = VERIFIED_BRANDS.map(brand => brand.id);
-  return vintedQueryUrl(item.keywords, Number(item.minPrice), Number(item.maxPrice), defaultBrandIds);
+  return vintedQueryUrl(removeParentheticalInfo(item.keywords), Number(item.minPrice), Number(item.maxPrice), defaultBrandIds);
 }
 function render() {
   const active = searches.filter(item => item.enabled);
@@ -164,7 +181,7 @@ function render() {
       <div class="card-top"><div class="card-main"><p class="card-title">${escapeHtml(item.keywords)}</p><span class="status ${item.enabled ? '' : 'off'}">${item.enabled ? '● ACTIVE' : '● EN PAUSE'}</span></div><div class="price">${priceLabel(item)}</div></div>
       ${(item.excluded || []).length ? `<div class="chips">${item.excluded.map(word => `<span class="chip">− ${escapeHtml(word)}</span>`).join('')}</div>` : '<p class="muted no-exclusions">Aucun mot exclu</p>'}
       <div class="card-actions platform-actions">
-        <a class="open-link vinted-link ${item.enabled ? '' : 'disabled-link'}" href="${vintedUrl(item)}" target="_blank" rel="noopener">Vinted ↗</a>
+        ${buildThreeVintedQueries(item.keywords).map((query, index) => `<a class="open-link vinted-link ${item.enabled ? "" : "disabled-link"}" href="${vintedQueryUrl(query, Number(item.minPrice), Number(item.maxPrice), VERIFIED_BRANDS.map(brand => brand.id))}" target="_blank" rel="noopener">Vinted ${index + 1} ↗</a>`).join("")}
         <a class="open-link ebay-link ${item.enabled ? '' : 'disabled-link'}" href="${ebayUrl(item)}" target="_blank" rel="noopener">eBay ↗</a>
         <a class="open-link leboncoin-link ${item.enabled ? '' : 'disabled-link'}" href="${leboncoinUrl(item)}" target="_blank" rel="noopener">Leboncoin ↗</a>
         <button class="open-link whatnot-link" type="button" data-whatnot="${escapeHtml(item.id)}" ${item.enabled ? "" : "disabled"}>Whatnot ↗</button>
@@ -581,12 +598,12 @@ function cleanPhotoSearchQuery(value) {
 function quoteSearchText() {
   // eBay et Leboncoin : rechercher uniquement « Pop » + les mots-clés.
   // Ne pas ajouter Funko ni Funko Pop en entier.
-  return vintedSearchTerms(["Pop", quoteQuery.value].filter(Boolean).join(' '));
+  return vintedSearchTerms(["Pop", removeParentheticalInfo(quoteQuery.value)].filter(Boolean).join(" "));
 }
 function quoteVintedSearchText() {
   // Vinted : les marques sont filtrées directement par leurs identifiants.
   // Le texte de recherche ne contient donc que les mots-clés de la figurine.
-  return vintedSearchTerms(quoteQuery.value);
+  return vintedSearchTerms(removeParentheticalInfo(quoteQuery.value));
 }
 function updateQuoteLinks() {
   const q = quoteSearchText();
@@ -1308,16 +1325,31 @@ async function fetchWhatnotQuote(query) {
 }
 
 async function fetchVintedQuote(query) {
-  const endpoint = new URL("/vinted-search", LEBONCOIN_WORKER_URL);
-  // Vinted : mots-clés seuls + les deux marques filtrées par identifiants.
-  endpoint.searchParams.set("q", query);
-  endpoint.searchParams.set("brand_ids", QUOTE_VINTED_BRAND_IDS.join(","));
-  const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
-  const stats = getVintedStats(data);
+  const queries = buildThreeVintedQueries(query);
+  const responses = await Promise.allSettled(queries.map(async searchQuery => {
+    const endpoint = new URL("/vinted-search", LEBONCOIN_WORKER_URL);
+    endpoint.searchParams.set("q", searchQuery);
+    endpoint.searchParams.set("brand_ids", QUOTE_VINTED_BRAND_IDS.join(","));
+    const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
+    const data = await response.json();
+    if (!response.ok || data.error) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
+    return data;
+  }));
+  const merged = new Map();
+  let successful = 0;
+  const errors = [];
+  for (const result of responses) {
+    if (result.status !== "fulfilled") { errors.push(result.reason?.message || "Recherche Vinted indisponible"); continue; }
+    successful++;
+    for (const item of (Array.isArray(result.value.items) ? result.value.items : [])) {
+      const key = String(item.itemId || item.id || item.url || item.itemWebUrl || (String(item.title || "") + "|" + String(item.price || "")).toLocaleLowerCase("fr"));
+      if (!merged.has(key)) merged.set(key, item);
+    }
+  }
+  if (!successful) throw new Error(errors.join(" · ") || "Les recherches Vinted ont échoué.");
+  const stats = getVintedStats({ items: [...merged.values()], total: merged.size });
   vintedApiResults.innerHTML = renderVintedQuote(stats);
-  vintedApiStatus.textContent = `Vinted : ${stats.count} annonce(s) retenue(s), ${stats.excludedCount} écartée(s). Prix vendeur uniquement.`;
+  vintedApiStatus.textContent = `Vinted : ${stats.count} annonce(s) retenue(s) sur ${successful} recherche(s), ${stats.excludedCount} écartée(s). Prix vendeur uniquement.`;
 }
 
 // Collection quotes
@@ -1336,12 +1368,7 @@ async function fetchCollectionVintedStats(item) {
   const sticker = String(item.sticker || "").trim();
   const nameWords = name.split(/\s+/).filter(Boolean);
   const identity = nameWords.length ? nameWords[nameWords.length - 1] : "";
-  const queries = [
-    [identity, reference, sticker],
-    [identity, sticker],
-    [name, sticker]
-  ].map(parts => vintedSearchTerms(parts.filter(Boolean).join(" ")))
-   .filter((query, index, all) => query && all.indexOf(query) === index);
+  const queries = buildThreeVintedQueries([name, reference, sticker].filter(Boolean).join(" "));
 
   if (!queries.length) return getVintedStats({ items: [] });
 
@@ -1430,7 +1457,7 @@ async function fetchEbayQuotes(query) {
   const endpoint = new URL("/multi-search", EBAY_WORKER_URL);
   // Même requête pour eBay France, US et Europe : « Pop » + mots-clés.
   // On la reconstruit ici explicitement pour ne pas dépendre du filtre Vinted.
-  const ebayQuery = normalizeQueryTerms(["Pop", quoteQuery.value].filter(Boolean).join(" "));
+  const ebayQuery = normalizeQueryTerms(["Pop", removeParentheticalInfo(quoteQuery.value)].filter(Boolean).join(" "));
   endpoint.searchParams.set("q", ebayQuery);
   endpoint.searchParams.set("limit", "50");
   endpoint.searchParams.set("marketplaces", "EBAY_FR,EBAY_US,EBAY_DE,EBAY_IT,EBAY_ES,EBAY_NL,EBAY_BE");
