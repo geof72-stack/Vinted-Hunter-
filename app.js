@@ -1493,7 +1493,7 @@ clearQuoteSearchButton.addEventListener('click', () => {
   vintedApiStatus.textContent = 'La cote Vinted utilise les prix affichés par les vendeurs, sans frais acheteur ni livraison.';
 });
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js?v=20261227-v22-network-refresh", { updateViaCache: "none" }).then(registration => registration.update()).catch(() => {});
 render();
 syncSearchCount();
 
