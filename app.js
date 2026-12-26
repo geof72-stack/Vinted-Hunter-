@@ -1338,7 +1338,6 @@ async function fetchCollectionVintedStats(item) {
   const identity = nameWords.length ? nameWords[nameWords.length - 1] : "";
   const queries = [
     [identity, reference, sticker],
-    [identity, reference],
     [identity, sticker],
     [name, sticker]
   ].map(parts => vintedSearchTerms(parts.filter(Boolean).join(" ")))
