@@ -363,6 +363,7 @@ document.getElementById("deleteBtn").addEventListener("click", () => {
 // Bibliothèque centralisée de stickers : interface réservée aux administrateurs.
 const stickersTab = document.getElementById("stickersTab");
 const stickersPanel = document.getElementById("stickersPanel");
+const historyPanel = document.getElementById("historyPanel");
 const stickerForm = document.getElementById("stickerForm");
 const stickerList = document.getElementById("stickerList");
 const stickerStatus = document.getElementById("stickerAdminStatus");
@@ -523,8 +524,10 @@ document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener(
   searchesPanel.hidden = tab !== "searches";
   quotesPanel.hidden = tab !== "quotes";
   stickersPanel.hidden = tab !== "stickers";
+  historyPanel.hidden = tab !== "history";
   document.querySelectorAll(".tab-btn").forEach(item => item.classList.toggle("active", item === button));
   if (tab === "stickers") renderStickerLibrary();
+  if (tab === "history") loadHistory();
 }));
 
 // Recherche Cotes : liens directs et estimation automatique des prix eBay.
@@ -665,8 +668,8 @@ photoAnalyzeButton.addEventListener("click", async () => {
     const imageData = await readAndResizePhoto(selectedPhoto);
     const response = await fetch(`${VISION_WORKER_URL}/identify`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({ image: imageData })
+      headers: { "Accept": "application/json", "Authorization": "Bearer " + stickerToken() },
+      body: (() => { const form = new FormData(); form.append("image", imageData); form.append("original_image", selectedPhoto, selectedPhoto.name || "identification-photo"); return form; })()
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
@@ -688,6 +691,129 @@ photoAnalyzeButton.addEventListener("click", async () => {
   } finally {
     photoAnalyzeButton.disabled = !selectedPhoto;
     photoAnalyzeButton.textContent = "Identifier l'objet";
+  }
+});
+
+
+
+// Historique privé des identifications : données et photos synchronisées via le Worker.
+const historySearchInput = document.getElementById("historySearchInput");
+const historyList = document.getElementById("historyList");
+const historyStatus = document.getElementById("historyStatus");
+const clearHistoryButton = document.getElementById("clearHistoryButton");
+let historySearchTimer = null;
+let historyImageUrls = [];
+
+function revokeHistoryImages() {
+  historyImageUrls.forEach(url => URL.revokeObjectURL(url));
+  historyImageUrls = [];
+}
+async function historyRequest(path, options = {}) {
+  const response = await fetch(VISION_WORKER_URL + path, {
+    ...options,
+    headers: stickerHeaders(options.headers || {})
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.details || data.error || "Erreur HTTP " + response.status);
+  return data;
+}
+async function loadHistory() {
+  historyStatus.textContent = "Chargement de ton historique…";
+  historyList.innerHTML = "";
+  revokeHistoryImages();
+  try {
+    const query = historySearchInput.value.trim();
+    const data = await historyRequest("/history" + (query ? "?q=" + encodeURIComponent(query) : ""));
+    const entries = Array.isArray(data.history) ? data.history : [];
+    historyStatus.textContent = entries.length ? entries.length + " identification(s) affichée(s), sur 100 maximum." : "Aucune identification dans ton historique.";
+    if (!entries.length) {
+      historyList.innerHTML = '<div class="empty">Ton historique apparaîtra ici après ta prochaine identification par photo.</div>';
+      return;
+    }
+    for (const entry of entries) {
+      const card = document.createElement("article");
+      card.className = "history-item";
+      const image = document.createElement("img");
+      image.className = "history-thumb";
+      image.alt = "Photo originale de " + (entry.item_name || "l'identification");
+      image.loading = "lazy";
+      const info = document.createElement("div");
+      info.className = "history-info";
+      const heading = document.createElement("strong");
+      heading.textContent = entry.item_name || "Objet non nommé";
+      const details = document.createElement("p");
+      details.className = "history-details";
+      details.textContent = [
+        entry.reference ? "N° " + entry.reference : "",
+        entry.sticker || "",
+        entry.created_at ? new Date(entry.created_at * 1000).toLocaleString("fr-FR") : "",
+        Number.isFinite(Number(entry.confidence)) ? "Confiance " + Math.round(Number(entry.confidence) * 100) + "%" : ""
+      ].filter(Boolean).join(" · ");
+      const notes = document.createElement("p");
+      notes.className = "history-notes";
+      notes.textContent = entry.notes || "";
+      const actions = document.createElement("div");
+      actions.className = "history-actions";
+      const relaunch = document.createElement("button");
+      relaunch.type = "button";
+      relaunch.className = "primary";
+      relaunch.textContent = "Relancer la recherche";
+      relaunch.addEventListener("click", () => {
+        quoteQuery.value = entry.search_query || [entry.item_name, entry.reference, entry.sticker].filter(Boolean).join(" ");
+        updateQuoteLinks();
+        document.querySelector('.tab-btn[data-tab="quotes"]').click();
+        quoteApiButton.click();
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "history-delete";
+      remove.textContent = "Supprimer";
+      remove.addEventListener("click", async () => {
+        if (!confirm("Supprimer cette identification de ton historique ?")) return;
+        remove.disabled = true;
+        try {
+          await historyRequest("/history/" + encodeURIComponent(entry.id), { method: "DELETE" });
+          await loadHistory();
+        } catch (error) {
+          historyStatus.textContent = "Suppression impossible : " + error.message;
+          remove.disabled = false;
+        }
+      });
+      actions.append(relaunch, remove);
+      info.append(heading, details);
+      if (notes.textContent) info.append(notes);
+      info.append(actions);
+      card.append(image, info);
+      historyList.append(card);
+      try {
+        const response = await fetch(VISION_WORKER_URL + "/history/" + encodeURIComponent(entry.id) + "/image", { headers: stickerHeaders() });
+        if (!response.ok) throw new Error("Image indisponible");
+        const objectUrl = URL.createObjectURL(await response.blob());
+        historyImageUrls.push(objectUrl);
+        image.src = objectUrl;
+      } catch (_) {
+        image.alt = "Photo originale indisponible";
+        image.classList.add("history-image-missing");
+      }
+    }
+  } catch (error) {
+    historyStatus.textContent = "Impossible de charger l’historique : " + error.message;
+  }
+}
+historySearchInput.addEventListener("input", () => {
+  clearTimeout(historySearchTimer);
+  historySearchTimer = setTimeout(loadHistory, 300);
+});
+clearHistoryButton.addEventListener("click", async () => {
+  if (!confirm("Vider définitivement tout ton historique d’identifications ?")) return;
+  clearHistoryButton.disabled = true;
+  try {
+    await historyRequest("/history", { method: "DELETE" });
+    await loadHistory();
+  } catch (error) {
+    historyStatus.textContent = "Impossible de vider l’historique : " + error.message;
+  } finally {
+    clearHistoryButton.disabled = false;
   }
 });
 
