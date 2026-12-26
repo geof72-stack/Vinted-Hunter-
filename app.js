@@ -897,6 +897,7 @@ async function loadCollection() {
     const query = collectionSearchInput.value.trim();
     const data = await collectionRequest("/collection" + (query ? "?q=" + encodeURIComponent(query) : ""));
     const items = Array.isArray(data.items) ? data.items : [];
+    const quoteTasks = [];
     collectionCount.textContent = String(items.length);
     collectionStatus.textContent = items.length ? items.length + " Pop(s) affichée(s), classées par licence." : "Ta collection est vide pour le moment.";
     if (!items.length) {
@@ -932,14 +933,11 @@ async function loadCollection() {
         details.textContent = ["N° " + (item.reference || "non renseigné"), item.sticker].filter(Boolean).join(" · ");
         const actions = document.createElement("div");
         actions.className = "history-actions";
-        const quoteButton = document.createElement("button");
-        quoteButton.type = "button";
-        quoteButton.className = "primary collection-quote-button";
-        quoteButton.textContent = "Calculer les cotes";
         const quoteOutput = document.createElement("div");
         quoteOutput.className = "collection-quote-output";
         quoteOutput.setAttribute("aria-live", "polite");
-        quoteButton.addEventListener("click", () => calculateCollectionQuotes(item, quoteButton, quoteOutput).catch(error => { quoteOutput.textContent = "Erreur pendant le calcul : " + error.message; quoteButton.disabled = false; quoteButton.textContent = "Réessayer les cotes"; }));
+        quoteOutput.textContent = "Calcul des cotes…";
+        quoteTasks.push({ item, output: quoteOutput });
         const edit = document.createElement("button");
         edit.type = "button";
         edit.className = "secondary";
@@ -974,7 +972,7 @@ async function loadCollection() {
           } catch (error) { collectionStatus.textContent = "Suppression impossible : " + error.message; }
         });
         actions.append(edit, remove);
-        info.append(title, details, quoteButton, quoteOutput, actions);
+        info.append(title, details, quoteOutput, actions);
         card.append(image, info);
         cards.append(card);
         try {
@@ -987,6 +985,11 @@ async function loadCollection() {
       }
       section.append(heading, cards);
       collectionList.append(section);
+    }
+    // Calcul automatique, Pop après Pop, pour éviter de lancer toutes les requêtes simultanément.
+    for (const task of quoteTasks) {
+      try { await calculateCollectionQuotes(task.item, task.output); }
+      catch (error) { task.output.textContent = "Cote moyenne indisponible"; }
     }
   } catch (error) {
     collectionStatus.textContent = "Impossible de charger Ma Collection : " + error.message;
@@ -1289,16 +1292,14 @@ async function collectionFetchJson(url) {
   if (!response.ok || data.error) throw new Error(data.details || data.error || "Erreur HTTP " + response.status);
   return data;
 }
-async function calculateCollectionQuotes(item, button, output) {
+async function calculateCollectionQuotes(item, output) {
   // Reconstituer les mots-clés comme dans l'onglet Cotes.
   // Ne pas reprendre search_query de l'IA : il peut contenir un rang ou un détail non utile.
   const baseQuery = [item.item_name, item.reference, item.sticker].filter(Boolean).join(" ").trim();
   if (!baseQuery) { output.textContent = "Aucun mot-clé fiable pour rechercher cette Pop."; return; }
   const vintedQuery = vintedSearchTerms(baseQuery);
   const marketplaceQuery = normalizeQueryTerms(vintedSearchTerms(["Pop", baseQuery].join(" ")));
-  button.disabled = true;
-  button.textContent = "Calcul en cours…";
-  output.innerHTML = '<p class="field-help">Recherche : ' + escapeHtml(baseQuery) + ' · calcul des quatre plateformes…</p>';
+  output.textContent = "Calcul des cotes…";
   const ebayUrl = new URL("/multi-search", EBAY_WORKER_URL);
   ebayUrl.searchParams.set("q", marketplaceQuery);
   ebayUrl.searchParams.set("limit", "50");
@@ -1333,20 +1334,8 @@ async function calculateCollectionQuotes(item, button, output) {
   if (results[3].status === "fulfilled") addQuote("Whatnot France", getWhatnotStats(results[3].value, "EUR"));
   else addQuote("Whatnot France", null, results[3].reason?.message || "indisponible");
   const average = quotes.length ? quotes.reduce((sum, quote) => sum + quote.value, 0) / quotes.length : null;
-  const rows = ["eBay France", "Leboncoin", "Vinted", "Whatnot France"].map(label => {
-    const quote = quotes.find(entry => entry.label === label);
-    return '<div class="collection-quote-row"><span>' + label + '</span><strong>' +
-      (quote ? formatEbayPrice(quote.value, "EUR") : "—") + '</strong>' +
-      (quote ? '<small>' + quote.count + ' annonce(s)</small>' : "") + '</div>';
-  }).join("");
-  output.innerHTML = '<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne globale</span><strong>' +
-    (average === null ? "—" : formatEbayPrice(average, "EUR")) + '</strong><small>' +
-    quotes.length + ' plateforme(s) prise(s) en compte</small></div>' + rows +
-    '<p class="collection-quote-note">Chaque cote de plateforme correspond à la médiane des annonces retenues après les filtres CotePop. Whatnot : annonces en achat immédiat en euros.</p>' +
-    (failures.length ? '<p class="field-help">Plateforme(s) indisponible(s) : ' + escapeHtml(failures.join(" · ")) + '</p>' : "") +
-    '</div>';
-  button.disabled = false;
-  button.textContent = "Actualiser les cotes";
+  output.innerHTML = '<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne</span><strong>' +
+    (average === null ? "Indisponible" : formatEbayPrice(average, "EUR")) + '</strong></div></div>';
 }
 
 // Un seul bouton lance simultanément les recherches eBay, Leboncoin et Vinted.
