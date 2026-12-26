@@ -200,3 +200,5 @@
 .collection-item-info{display:grid;gap:7px;min-width:0;flex:1}
 .collection-item-info>strong{font-size:15px;overflow-wrap:anywhere}
 @media(max-width:390px){.collection-item{gap:8px;padding:9px}.collection-thumb{width:76px;height:94px;flex-basis:76px}.collection-photo-actions button{font-size:11px}}
+
+.main-tabs:has(#stickersTab[hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}
