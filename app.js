@@ -932,6 +932,14 @@ async function loadCollection() {
         details.textContent = ["N° " + (item.reference || "non renseigné"), item.sticker].filter(Boolean).join(" · ");
         const actions = document.createElement("div");
         actions.className = "history-actions";
+        const quoteButton = document.createElement("button");
+        quoteButton.type = "button";
+        quoteButton.className = "primary collection-quote-button";
+        quoteButton.textContent = "Calculer les cotes";
+        const quoteOutput = document.createElement("div");
+        quoteOutput.className = "collection-quote-output";
+        quoteOutput.setAttribute("aria-live", "polite");
+        quoteButton.addEventListener("click", () => calculateCollectionQuotes(item, quoteButton, quoteOutput));
         const edit = document.createElement("button");
         edit.type = "button";
         edit.className = "secondary";
@@ -966,7 +974,7 @@ async function loadCollection() {
           } catch (error) { collectionStatus.textContent = "Suppression impossible : " + error.message; }
         });
         actions.append(edit, remove);
-        info.append(title, details, actions);
+        info.append(title, details, quoteButton, quoteOutput, actions);
         card.append(image, info);
         cards.append(card);
         try {
@@ -1025,12 +1033,12 @@ function ebayTitleMatchesAllKeywords(title, query) {
   return requiredTokens.every(token => titleTokens.has(token));
 }
 
-function getEbayStats(payload, currency) {
+function getEbayStats(payload, currency, queryText = quoteQuery.value) {
   // Pour les recherches NYCC/SDCC, écarter les annonces contenant « shared ».
-  const isComicConSearch = /\b(?:NYCC|SDCC)\b/i.test(String(quoteQuery.value || ""));
+  const isComicConSearch = /\b(?:NYCC|SDCC)\b/i.test(String(queryText || ""));
   const items = (payload?.items || [])
     .filter(item => !/\blots?\b/i.test(String(item?.title || "")))
-    .filter(item => ebayTitleMatchesAllKeywords(item?.title, quoteQuery.value))
+    .filter(item => ebayTitleMatchesAllKeywords(item?.title, queryText))
     .filter(item => !isComicConSearch || !/\bshared\b/i.test(String(item?.title || "")))
     .filter(item => item && item.price != null && (!item.currency || item.currency === currency))
     .map(item => ({...item, numericPrice: Number(String(item.price).replace(",", "."))}))
@@ -1272,6 +1280,70 @@ async function fetchVintedQuote(query) {
   const stats = getVintedStats(data);
   vintedApiResults.innerHTML = renderVintedQuote(stats);
   vintedApiStatus.textContent = `Vinted : ${stats.count} annonce(s) retenue(s), ${stats.excludedCount} écartée(s). Prix vendeur uniquement.`;
+}
+
+// Collection quotes
+async function collectionFetchJson(url) {
+  const response = await fetch(url, { headers: { "Accept": "application/json" } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.error) throw new Error(data.details || data.error || "Erreur HTTP " + response.status);
+  return data;
+}
+async function calculateCollectionQuotes(item, button, output) {
+  const query = String(item.search_query || [item.item_name, item.reference, item.sticker].filter(Boolean).join(" ")).trim();
+  if (!query) { output.textContent = "Aucun mot-clé fiable pour rechercher cette Pop."; return; }
+  button.disabled = true;
+  button.textContent = "Calcul en cours…";
+  output.innerHTML = '<p class="field-help">Recherche des annonces sur les quatre plateformes…</p>';
+  const search = normalizeQueryTerms(["Pop", query].filter(Boolean).join(" "));
+  const ebayUrl = new URL("/multi-search", EBAY_WORKER_URL);
+  ebayUrl.searchParams.set("q", search);
+  ebayUrl.searchParams.set("limit", "50");
+  ebayUrl.searchParams.set("marketplaces", "EBAY_FR");
+  const lbcUrl = new URL("/search", LEBONCOIN_WORKER_URL);
+  lbcUrl.searchParams.set("q", search);
+  const vintedUrl = new URL("/vinted-search", LEBONCOIN_WORKER_URL);
+  vintedUrl.searchParams.set("q", query);
+  vintedUrl.searchParams.set("brand_ids", QUOTE_VINTED_BRAND_IDS.join(","));
+  const whatnotUrl = new URL("/whatnot-search", LEBONCOIN_WORKER_URL);
+  whatnotUrl.searchParams.set("q", query);
+  const results = await Promise.allSettled([
+    collectionFetchJson(ebayUrl), collectionFetchJson(lbcUrl),
+    collectionFetchJson(vintedUrl), collectionFetchJson(whatnotUrl)
+  ]);
+  const quotes = [];
+  const failures = [];
+  const addQuote = (label, stats, error) => {
+    if (error) { failures.push(label + " : " + error); return; }
+    if (stats && stats.count > 0 && Number.isFinite(stats.median)) {
+      quotes.push({ label, value: stats.median, count: stats.count });
+    }
+  };
+  if (results[0].status === "fulfilled") {
+    const market = results[0].value.markets?.EBAY_FR || {};
+    addQuote("eBay France", getEbayStats({ items: market.items || [], total: market.total || 0 }, "EUR", query));
+  } else addQuote("eBay France", null, results[0].reason?.message || "indisponible");
+  if (results[1].status === "fulfilled") addQuote("Leboncoin", getLeboncoinStats(results[1].value));
+  else addQuote("Leboncoin", null, results[1].reason?.message || "indisponible");
+  if (results[2].status === "fulfilled") addQuote("Vinted", getVintedStats(results[2].value));
+  else addQuote("Vinted", null, results[2].reason?.message || "indisponible");
+  if (results[3].status === "fulfilled") addQuote("Whatnot France", getWhatnotStats(results[3].value, "EUR"));
+  else addQuote("Whatnot France", null, results[3].reason?.message || "indisponible");
+  const average = quotes.length ? quotes.reduce((sum, quote) => sum + quote.value, 0) / quotes.length : null;
+  const rows = ["eBay France", "Leboncoin", "Vinted", "Whatnot France"].map(label => {
+    const quote = quotes.find(entry => entry.label === label);
+    return '<div class="collection-quote-row"><span>' + label + '</span><strong>' +
+      (quote ? formatEbayPrice(quote.value, "EUR") : "—") + '</strong>' +
+      (quote ? '<small>' + quote.count + ' annonce(s)</small>' : "") + '</div>';
+  }).join("");
+  output.innerHTML = '<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne globale</span><strong>' +
+    (average === null ? "—" : formatEbayPrice(average, "EUR")) + '</strong><small>' +
+    quotes.length + ' plateforme(s) prise(s) en compte</small></div>' + rows +
+    '<p class="collection-quote-note">Chaque cote de plateforme correspond à la médiane des annonces retenues après les filtres CotePop. Whatnot : annonces en achat immédiat en euros.</p>' +
+    (failures.length ? '<p class="field-help">Plateforme(s) indisponible(s) : ' + escapeHtml(failures.join(" · ")) + '</p>' : "") +
+    '</div>';
+  button.disabled = false;
+  button.textContent = "Actualiser les cotes";
 }
 
 // Un seul bouton lance simultanément les recherches eBay, Leboncoin et Vinted.
