@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="CotePop">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=20261225-sticker-admin">
+  <link rel="stylesheet" href="styles.css?v=20261226-history">
   <title>CotePop</title>
 </head>
 <body>
@@ -22,7 +22,7 @@
       <img class="brand-logo" src="icons/cotepop-brand.png" alt="Logo CotePop">
     </header>
 
-    <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button><button type="button" class="tab-btn" data-tab="stickers" id="stickersTab" hidden>Stickers</button></nav>
+    <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button><button type="button" class="tab-btn" data-tab="history">Historique</button><button type="button" class="tab-btn" data-tab="stickers" id="stickersTab" hidden>Stickers</button></nav>
     <section id="searchesPanel">
     <section class="summary" aria-label="Résumé">
       <div><span class="muted">Recherches actives</span><strong id="activeCount">1</strong></div>
@@ -88,6 +88,13 @@
       </div>
 
     </section>
+    <section id="historyPanel" hidden>
+      <div class="section-head"><div><h2>Historique des identifications</h2><p class="muted">Tes 100 dernières identifications, synchronisées sur tes appareils.</p></div><button type="button" class="secondary" id="clearHistoryButton">Vider l’historique</button></div>
+      <label class="history-search-label" for="historySearchInput">Rechercher dans l’historique</label>
+      <input id="historySearchInput" class="history-search-input" type="search" maxlength="100" placeholder="Nom, numéro Funko ou sticker…">
+      <p id="historyStatus" class="field-help" role="status" aria-live="polite"></p>
+      <div id="historyList" class="history-list" aria-live="polite"></div>
+    </section>
     <section id="stickersPanel" hidden>
       <div class="section-head"><div><h2>Bibliothèque de stickers</h2><p class="muted">Ajoute les images de référence et associe chaque sticker à son mot-clé.</p></div></div>
       <div class="sticker-admin-card">
@@ -135,6 +142,6 @@
     </form>
   </dialog>
   <script src="auth.js?v=20261224-admin-link-fix"></script>
-  <script src="app.js?v=20261225-sticker-admin"></script>
+  <script src="app.js?v=20261226-history"></script>
 </body>
 </html>
