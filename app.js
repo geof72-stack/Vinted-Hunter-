@@ -1334,7 +1334,7 @@ async function fetchCollectionVintedStats(item) {
   const name = String(item.item_name || "").trim();
   const reference = String(item.reference || "").trim();
   const sticker = String(item.sticker || "").trim();
-  const nameWords = name.split(/\\s+/).filter(Boolean);
+  const nameWords = name.split(/\s+/).filter(Boolean);
   const identity = nameWords.length ? nameWords[nameWords.length - 1] : "";
   const queries = [
     [identity, reference, sticker],
