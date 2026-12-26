@@ -1290,23 +1290,26 @@ async function collectionFetchJson(url) {
   return data;
 }
 async function calculateCollectionQuotes(item, button, output) {
-  const query = String(item.search_query || [item.item_name, item.reference, item.sticker].filter(Boolean).join(" ")).trim();
-  if (!query) { output.textContent = "Aucun mot-clé fiable pour rechercher cette Pop."; return; }
+  // Reconstituer les mots-clés comme dans l'onglet Cotes.
+  // Ne pas reprendre search_query de l'IA : il peut contenir un rang ou un détail non utile.
+  const baseQuery = [item.item_name, item.reference, item.sticker].filter(Boolean).join(" ").trim();
+  if (!baseQuery) { output.textContent = "Aucun mot-clé fiable pour rechercher cette Pop."; return; }
+  const vintedQuery = vintedSearchTerms(baseQuery);
+  const marketplaceQuery = normalizeQueryTerms(vintedSearchTerms(["Pop", baseQuery].join(" ")));
   button.disabled = true;
   button.textContent = "Calcul en cours…";
-  output.innerHTML = '<p class="field-help">Recherche des annonces sur les quatre plateformes…</p>';
-  const search = normalizeQueryTerms(["Pop", query].filter(Boolean).join(" "));
+  output.innerHTML = '<p class="field-help">Recherche : ' + escapeHtml(baseQuery) + ' · calcul des quatre plateformes…</p>';
   const ebayUrl = new URL("/multi-search", EBAY_WORKER_URL);
-  ebayUrl.searchParams.set("q", search);
+  ebayUrl.searchParams.set("q", marketplaceQuery);
   ebayUrl.searchParams.set("limit", "50");
   ebayUrl.searchParams.set("marketplaces", "EBAY_FR");
   const lbcUrl = new URL("/search", LEBONCOIN_WORKER_URL);
-  lbcUrl.searchParams.set("q", search);
+  lbcUrl.searchParams.set("q", marketplaceQuery);
   const vintedUrl = new URL("/vinted-search", LEBONCOIN_WORKER_URL);
-  vintedUrl.searchParams.set("q", query);
+  vintedUrl.searchParams.set("q", vintedQuery);
   vintedUrl.searchParams.set("brand_ids", QUOTE_VINTED_BRAND_IDS.join(","));
   const whatnotUrl = new URL("/whatnot-search", LEBONCOIN_WORKER_URL);
-  whatnotUrl.searchParams.set("q", query);
+  whatnotUrl.searchParams.set("q", vintedQuery);
   const results = await Promise.allSettled([
     collectionFetchJson(ebayUrl), collectionFetchJson(lbcUrl),
     collectionFetchJson(vintedUrl), collectionFetchJson(whatnotUrl)
@@ -1321,7 +1324,7 @@ async function calculateCollectionQuotes(item, button, output) {
   };
   if (results[0].status === "fulfilled") {
     const market = results[0].value.markets?.EBAY_FR || {};
-    addQuote("eBay France", getEbayStats({ items: market.items || [], total: market.total || 0 }, "EUR", query));
+    addQuote("eBay France", getEbayStats({ items: market.items || [], total: market.total || 0 }, "EUR", marketplaceQuery));
   } else addQuote("eBay France", null, results[0].reason?.message || "indisponible");
   if (results[1].status === "fulfilled") addQuote("Leboncoin", getLeboncoinStats(results[1].value));
   else addQuote("Leboncoin", null, results[1].reason?.message || "indisponible");
