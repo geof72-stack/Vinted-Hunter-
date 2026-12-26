@@ -18,7 +18,7 @@ N'invente jamais un numéro, un nom ou un sticker illisible. Si une information 
 Identifie le personnage et le numéro Pop. Reconnais les stickers et conventions, puis retourne leur forme courte lorsqu'elle est certaine : NYCC, SDCC, ECCC, C2E2, CCXP, MANILA, AFRICA, CONVENTION, CHASE, GITD, METALLIC, FLOCKED, DIAMOND.
 Le champ search_query sert exclusivement à rechercher des annonces de prix. Il doit contenir uniquement le nom du personnage, le numéro Funko et le sticker abrégé s'il est visible. N'ajoute jamais le nom de la licence, ni les mots Funko, Funko Pop, Pop, figurine, vinyl, ni des termes génériques.
 N'ajoute aucun mot qui n'est pas utile à l'identification de cette édition précise.
-Réponds uniquement par un JSON valide avec les champs item_name, brand, model, reference, sticker, search_query, confidence et notes.
+Retourne aussi le champ license : nom exact de la licence ou franchise (ex. One Piece, Naruto, Marvel), jamais Funko. Le champ brand désigne le fabricant si identifiable. Réponds uniquement par un JSON valide avec les champs item_name, license, brand, model, reference, sticker, search_query, confidence et notes.
 confidence est un nombre entre 0 et 1.
 `.trim();
 
@@ -398,7 +398,7 @@ async function addCollectionItem(request, env, origin, user) {
     return errorResponse("Erreur pendant l'identification.", 502, origin, error?.message || String(error));
   }
   const itemName = String(result.item_name || "").trim().slice(0, 140);
-  const license = String(result.brand || "").trim().slice(0, 100) || "Licence à identifier";
+  const license = String(result.license || result.brand || "").trim().slice(0, 100) || "Licence à identifier";
   const reference = String(result.reference || "").trim().slice(0, 80);
   const sticker = normalizeSticker(result.sticker || "");
   const searchQuery = String(result.search_query || "").trim().slice(0, 140);
