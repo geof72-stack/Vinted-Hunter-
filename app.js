@@ -898,12 +898,21 @@ async function loadCollection() {
     const data = await collectionRequest("/collection" + (query ? "?q=" + encodeURIComponent(query) : ""));
     const items = Array.isArray(data.items) ? data.items : [];
     const quoteTasks = [];
+    const licenseTotals = new Map();
+    const licenseTotalElements = new Map();
+    let collectionTotal = 0;
+    let collectionPricedCount = 0;
     collectionCount.textContent = String(items.length);
     collectionStatus.textContent = items.length ? items.length + " Pop(s) affichée(s), classées par licence." : "Ta collection est vide pour le moment.";
     if (!items.length) {
       collectionList.innerHTML = '<div class="empty">Ajoute ta première Pop en la photographiant ci-dessus.</div>';
       return;
     }
+    const totalBanner = document.createElement("div");
+    totalBanner.className = "collection-grand-total";
+    totalBanner.innerHTML = '<span>Valeur totale de la collection</span><strong>Calcul en cours…</strong>';
+    collectionList.append(totalBanner);
+    const totalValueElement = totalBanner.querySelector("strong");
     const groups = new Map();
     items.forEach(item => {
       const license = item.license || "Licence à identifier";
@@ -914,7 +923,15 @@ async function loadCollection() {
       const section = document.createElement("section");
       section.className = "collection-category";
       const heading = document.createElement("h3");
-      heading.textContent = license + " · " + groupItems.length;
+      heading.className = "collection-category-heading";
+      const headingName = document.createElement("span");
+      headingName.textContent = license + " · " + groupItems.length;
+      const headingTotal = document.createElement("strong");
+      headingTotal.className = "collection-license-total";
+      headingTotal.textContent = "Calcul…";
+      heading.append(headingName, headingTotal);
+      licenseTotals.set(license, 0);
+      licenseTotalElements.set(license, headingTotal);
       const cards = document.createElement("div");
       cards.className = "collection-cards";
       for (const item of groupItems) {
@@ -937,7 +954,7 @@ async function loadCollection() {
         quoteOutput.className = "collection-quote-output";
         quoteOutput.setAttribute("aria-live", "polite");
         quoteOutput.textContent = "Calcul des cotes…";
-        quoteTasks.push({ item, output: quoteOutput });
+        quoteTasks.push({ item, output: quoteOutput, license });
         const edit = document.createElement("button");
         edit.type = "button";
         edit.className = "secondary";
@@ -988,9 +1005,22 @@ async function loadCollection() {
     }
     // Calcul automatique, Pop après Pop, pour éviter de lancer toutes les requêtes simultanément.
     for (const task of quoteTasks) {
-      try { await calculateCollectionQuotes(task.item, task.output); }
-      catch (error) { task.output.textContent = "Cote moyenne indisponible"; }
+      try {
+        const average = await calculateCollectionQuotes(task.item, task.output);
+        if (Number.isFinite(average)) {
+          licenseTotals.set(task.license, licenseTotals.get(task.license) + average);
+          collectionTotal += average;
+          collectionPricedCount++;
+        }
+      } catch (error) { task.output.textContent = "Cote moyenne indisponible"; }
+      const licenseTotal = licenseTotals.get(task.license);
+      const licenseElement = licenseTotalElements.get(task.license);
+      if (licenseElement) licenseElement.textContent = formatEbayPrice(licenseTotal, "EUR");
+      totalValueElement.textContent = collectionPricedCount
+        ? formatEbayPrice(collectionTotal, "EUR")
+        : "Calcul en cours…";
     }
+    if (!collectionPricedCount) totalValueElement.textContent = "Indisponible";
   } catch (error) {
     collectionStatus.textContent = "Impossible de charger Ma Collection : " + error.message;
   }
@@ -1336,6 +1366,7 @@ async function calculateCollectionQuotes(item, output) {
   const average = quotes.length ? quotes.reduce((sum, quote) => sum + quote.value, 0) / quotes.length : null;
   output.innerHTML = '<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne</span><strong>' +
     (average === null ? "Indisponible" : formatEbayPrice(average, "EUR")) + '</strong></div></div>';
+  return average;
 }
 
 // Un seul bouton lance simultanément les recherches eBay, Leboncoin et Vinted.
