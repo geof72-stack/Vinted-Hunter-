@@ -93,7 +93,7 @@ function removeParentheticalInfo(value) {
 function buildThreeVintedQueries(value) {
   const clean = removeParentheticalInfo(value);
   const words = clean.split(/\s+/).filter(Boolean);
-  const stickerPattern = /^(CCXP|NYCC|SDCC|ECCC|C2E2|ECC|MANILA|AFRICA|CONVENTION)$/i;
+  const stickerPattern = /^(CCXP|NYCC|SDCC|ECCC|C2E2|ECC|MANILA|AFRICA|CONVENTION)(\d{2,4})?$/i;
   const sticker = words.filter(word => stickerPattern.test(word)).join(" ");
   const reference = words.find(word => /^#?\d{1,6}[A-Z]?$/i.test(word)) || "";
   const characterWords = words.filter(word => !stickerPattern.test(word) && word !== reference && !/^(funko|pop|funko-pop)$/i.test(word));
@@ -252,7 +252,7 @@ async function searchWhatnot(id, button) {
   if (!item || !panel) return;
 
   // Whatnot : uniquement les mots-clés saisis, sans marque ajoutée ni catégorie.
-  const query = normalizeQueryTerms(item.keywords);
+  const query = normalizeQueryTerms(removeParentheticalInfo(item.keywords));
   if (!query) return;
 
   panel.hidden = false;
