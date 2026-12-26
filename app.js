@@ -899,6 +899,7 @@ async function loadCollection() {
     const items = Array.isArray(data.items) ? data.items : [];
     const quoteTasks = [];
     const licenseTotals = new Map();
+    const licensePricedCounts = new Map();
     const licenseTotalElements = new Map();
     let collectionTotal = 0;
     let collectionPricedCount = 0;
@@ -931,6 +932,7 @@ async function loadCollection() {
       headingTotal.textContent = "Calcul…";
       heading.append(headingName, headingTotal);
       licenseTotals.set(license, 0);
+      licensePricedCounts.set(license, 0);
       licenseTotalElements.set(license, headingTotal);
       const cards = document.createElement("div");
       cards.className = "collection-cards";
@@ -1009,13 +1011,16 @@ async function loadCollection() {
         const average = await calculateCollectionQuotes(task.item, task.output);
         if (Number.isFinite(average)) {
           licenseTotals.set(task.license, licenseTotals.get(task.license) + average);
+          licensePricedCounts.set(task.license, licensePricedCounts.get(task.license) + 1);
           collectionTotal += average;
           collectionPricedCount++;
         }
       } catch (error) { task.output.textContent = "Cote moyenne indisponible"; }
       const licenseTotal = licenseTotals.get(task.license);
       const licenseElement = licenseTotalElements.get(task.license);
-      if (licenseElement) licenseElement.textContent = formatEbayPrice(licenseTotal, "EUR");
+      if (licenseElement) licenseElement.textContent = licensePricedCounts.get(task.license)
+        ? formatEbayPrice(licenseTotal, "EUR")
+        : "Indisponible";
       totalValueElement.textContent = collectionPricedCount
         ? formatEbayPrice(collectionTotal, "EUR")
         : "Calcul en cours…";
