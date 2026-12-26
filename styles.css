@@ -166,7 +166,7 @@
 
 
 /* Historique des identifications */
-.main-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.main-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 .history-search-label{display:block;margin:8px 0}
 .history-search-input{width:100%;box-sizing:border-box;padding:13px;border:1px solid #3a4b64;border-radius:11px;background:#0b1424;color:#fff;font-size:15px}
 .history-list{display:grid;gap:12px;margin:12px 0 22px}
