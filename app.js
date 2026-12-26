@@ -1327,9 +1327,64 @@ async function collectionFetchJson(url) {
   if (!response.ok || data.error) throw new Error(data.details || data.error || "Erreur HTTP " + response.status);
   return data;
 }
+async function fetchCollectionVintedStats(item) {
+  // Vinted peut manquer des annonces lorsque le nom, le numéro et le sticker
+  // sont tous imposés dans une seule recherche. On lance plusieurs recherches
+  // complémentaires puis on fusionne les résultats sans doublons.
+  const name = String(item.item_name || "").trim();
+  const reference = String(item.reference || "").trim();
+  const sticker = String(item.sticker || "").trim();
+  const nameWords = name.split(/\\s+/).filter(Boolean);
+  const identity = nameWords.length ? nameWords[nameWords.length - 1] : "";
+  const queries = [
+    [identity, reference, sticker],
+    [identity, reference],
+    [identity, sticker],
+    [name, sticker]
+  ].map(parts => vintedSearchTerms(parts.filter(Boolean).join(" ")))
+   .filter((query, index, all) => query && all.indexOf(query) === index);
+
+  if (!queries.length) return getVintedStats({ items: [] });
+
+  const responses = await Promise.allSettled(queries.map(async query => {
+    const url = new URL("/vinted-search", LEBONCOIN_WORKER_URL);
+    url.searchParams.set("q", query);
+    url.searchParams.set("brand_ids", QUOTE_VINTED_BRAND_IDS.join(","));
+    return collectionFetchJson(url);
+  }));
+
+  const merged = new Map();
+  let successfulSearches = 0;
+  const errors = [];
+  for (const result of responses) {
+    if (result.status !== "fulfilled") {
+      errors.push(result.reason?.message || "Recherche Vinted indisponible");
+      continue;
+    }
+    successfulSearches++;
+    const entries = Array.isArray(result.value.items) ? result.value.items : [];
+    for (const entry of entries) {
+      const title = String(entry?.title || "").toLocaleLowerCase("fr");
+      const hasIdentity = identity
+        ? title.includes(identity.toLocaleLowerCase("fr"))
+        : true;
+      const hasReference = reference && title.includes(reference.toLocaleLowerCase("fr"));
+      const hasSticker = sticker && title.includes(sticker.toLocaleLowerCase("fr"));
+      // Garder uniquement les annonces correspondant au personnage et au
+      // numéro ou sticker recherché : la recherche large ne doit pas polluer la cote.
+      if (!hasIdentity || (!hasReference && !hasSticker)) continue;
+      const key = String(entry.itemId || entry.id || entry.url || entry.itemWebUrl ||
+        (String(entry.title || "") + "|" + String(entry.price || "")).toLocaleLowerCase("fr"));
+      if (!merged.has(key)) merged.set(key, entry);
+    }
+  }
+
+  if (!successfulSearches) throw new Error(errors.join(" · ") || "Recherche Vinted impossible");
+  return getVintedStats({ items: [...merged.values()], total: merged.size });
+}
+
 async function calculateCollectionQuotes(item, output) {
-  // Reconstituer les mots-clés comme dans l'onglet Cotes.
-  // Ne pas reprendre search_query de l'IA : il peut contenir un rang ou un détail non utile.
+  // Les autres plateformes conservent leur recherche habituelle.
   const baseQuery = [item.item_name, item.reference, item.sticker].filter(Boolean).join(" ").trim();
   if (!baseQuery) { output.textContent = "Aucun mot-clé fiable pour rechercher cette Pop."; return; }
   const vintedQuery = vintedSearchTerms(baseQuery);
@@ -1341,14 +1396,11 @@ async function calculateCollectionQuotes(item, output) {
   ebayUrl.searchParams.set("marketplaces", "EBAY_FR");
   const lbcUrl = new URL("/search", LEBONCOIN_WORKER_URL);
   lbcUrl.searchParams.set("q", marketplaceQuery);
-  const vintedUrl = new URL("/vinted-search", LEBONCOIN_WORKER_URL);
-  vintedUrl.searchParams.set("q", vintedQuery);
-  vintedUrl.searchParams.set("brand_ids", QUOTE_VINTED_BRAND_IDS.join(","));
   const whatnotUrl = new URL("/whatnot-search", LEBONCOIN_WORKER_URL);
   whatnotUrl.searchParams.set("q", vintedQuery);
   const results = await Promise.allSettled([
     collectionFetchJson(ebayUrl), collectionFetchJson(lbcUrl),
-    collectionFetchJson(vintedUrl), collectionFetchJson(whatnotUrl)
+    fetchCollectionVintedStats(item), collectionFetchJson(whatnotUrl)
   ]);
   const quotes = [];
   const failures = [];
@@ -1364,7 +1416,7 @@ async function calculateCollectionQuotes(item, output) {
   } else addQuote("eBay France", null, results[0].reason?.message || "indisponible");
   if (results[1].status === "fulfilled") addQuote("Leboncoin", getLeboncoinStats(results[1].value));
   else addQuote("Leboncoin", null, results[1].reason?.message || "indisponible");
-  if (results[2].status === "fulfilled") addQuote("Vinted", getVintedStats(results[2].value));
+  if (results[2].status === "fulfilled") addQuote("Vinted", results[2].value);
   else addQuote("Vinted", null, results[2].reason?.message || "indisponible");
   if (results[3].status === "fulfilled") addQuote("Whatnot France", getWhatnotStats(results[3].value, "EUR"));
   else addQuote("Whatnot France", null, results[3].reason?.message || "indisponible");
