@@ -939,7 +939,7 @@ async function loadCollection() {
         const quoteOutput = document.createElement("div");
         quoteOutput.className = "collection-quote-output";
         quoteOutput.setAttribute("aria-live", "polite");
-        quoteButton.addEventListener("click", () => calculateCollectionQuotes(item, quoteButton, quoteOutput));
+        quoteButton.addEventListener("click", () => calculateCollectionQuotes(item, quoteButton, quoteOutput).catch(error => { quoteOutput.textContent = "Erreur pendant le calcul : " + error.message; quoteButton.disabled = false; quoteButton.textContent = "Réessayer les cotes"; }));
         const edit = document.createElement("button");
         edit.type = "button";
         edit.className = "secondary";
