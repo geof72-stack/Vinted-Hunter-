@@ -1,110 +1,419 @@
-// CotePop - Cloudflare Worker pour l'identification visuelle OpenAI.
-// Configure le secret OPENAI_API_KEY dans les paramètres du Worker.
-const ALLOWED_ORIGIN = "https://geof72-stack.github.io";
-const MAX_IMAGE_CHARS = 11_000_000;
+// CotePop - Worker Cloudflare Vision + bibliothèque de stickers + historique privé.
+// Bindings Production requis : D1 = DB ; R2 = STICKERS_BUCKET.
+// Secret requis : OPENAI_API_KEY.
+// L'historique conserve les 100 dernières identifications par compte.
 
+const ALLOWED_ORIGIN = "https://geof72-stack.github.io";
+const MAX_AI_IMAGE_CHARS = 11_000_000;
+const MAX_ORIGINAL_IMAGE_BYTES = 12 * 1024 * 1024;
+const MAX_STICKER_IMAGE_BYTES = 3 * 1024 * 1024;
+const HISTORY_LIMIT = 100;
+const MAX_STICKER_REFERENCES = 20;
+const OPENAI_MODEL = "gpt-6.1-terra";
+
+const SYSTEM_PROMPT = `
+Tu es un expert de l'identification des figurines Funko Pop et de leurs éditions.
+Analyse la photo avec une grande prudence. Lis en priorité le nom du personnage imprimé au bas de la boîte, le numéro Pop situé en haut à droite et le sticker d'édition visible.
+N'invente jamais un numéro, un nom ou un sticker illisible. Si une information n'est pas lisible ou certaine, laisse le champ vide et explique l'incertitude dans notes.
+Identifie le personnage et le numéro Pop. Reconnais les stickers et conventions, puis retourne leur forme courte lorsqu'elle est certaine : NYCC, SDCC, ECCC, C2E2, CCXP, MANILA, AFRICA, CONVENTION, CHASE, GITD, METALLIC, FLOCKED, DIAMOND.
+Le champ search_query sert exclusivement à rechercher des annonces de prix. Il doit contenir uniquement le nom du personnage, le numéro Funko et le sticker abrégé s'il est visible. N'ajoute jamais le nom de la licence, ni les mots Funko, Funko Pop, Pop, figurine, vinyl, ni des termes génériques.
+N'ajoute aucun mot qui n'est pas utile à l'identification de cette édition précise.
+Réponds uniquement par un JSON valide avec les champs item_name, brand, model, reference, sticker, search_query, confidence et notes.
+confidence est un nombre entre 0 et 1.
+`.trim();
+
+function corsHeaders(origin = ALLOWED_ORIGIN) {
+  return {
+    "Access-Control-Allow-Origin": origin || ALLOWED_ORIGIN,
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin"
+  };
+}
+function withCors(response, origin) {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(corsHeaders(origin))) headers.set(key, value);
+  headers.set("Cache-Control", "no-store");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 function json(data, status = 200, origin = ALLOWED_ORIGIN) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Accept",
-      "Vary": "Origin",
+      ...corsHeaders(origin),
       "Cache-Control": "no-store"
     }
   });
 }
+function errorResponse(message, status = 400, origin = ALLOWED_ORIGIN, details = "") {
+  const body = { error: message };
+  if (details) body.details = details;
+  return json(body, status, origin);
+}
+function uuid() {
+  return crypto.randomUUID();
+}
+function base64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+async function hashToken(token) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return base64Url(new Uint8Array(digest));
+}
+function normalizeSticker(value) {
+  const text = String(value || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+  const mappings = [
+    [/NEW YORK COMIC CON|NYCC/, "NYCC"],
+    [/SAN DIEGO COMIC CON|SDCC/, "SDCC"],
+    [/EMERALD CITY COMIC CON|ECCC/, "ECCC"],
+    [/CHICAGO COMIC|C2E2/, "C2E2"],
+    [/CCXP/, "CCXP"],
+    [/MANILA/, "MANILA"],
+    [/AFRICA/, "AFRICA"],
+    [/CONVENTION EXCLUSIVE|CONVENTION/, "CONVENTION"],
+    [/CHASE/, "CHASE"],
+    [/GLOW IN THE DARK|GITD/, "GITD"],
+    [/METALLIC/, "METALLIC"],
+    [/FLOCKED/, "FLOCKED"],
+    [/DIAMOND/, "DIAMOND"]
+  ];
+  for (const [pattern, shortName] of mappings) if (pattern.test(text)) return shortName;
+  return String(value || "").trim().slice(0, 60);
+}
+async function authenticate(request, env) {
+  const header = request.headers.get("Authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token) return null;
+  const tokenHash = await hashToken(token);
+  const now = Math.floor(Date.now() / 1000);
+  const row = await env.DB.prepare(
+    "SELECT u.id, u.username, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1 LIMIT 1"
+  ).bind(tokenHash, now).first();
+  return row || null;
+}
+async function verifyAdmin(request, env) {
+  const user = await authenticate(request, env);
+  if (!user) return { error: "Authentification requise.", status: 401 };
+  if (String(user.role || "").toLowerCase() !== "admin" || String(user.username || "").toLowerCase() !== "bebel") {
+    return { error: "Accès réservé à l'administration.", status: 403 };
+  }
+  return { user };
+}
+function requireBindings(env) {
+  if (!env.DB || !env.STICKERS_BUCKET) throw new Error("Bindings Cloudflare DB ou STICKERS_BUCKET manquants.");
+}
+function imageExtension(type) {
+  const mime = String(type || "").toLowerCase().split(";")[0];
+  const map = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/heic": "heic",
+    "image/heif": "heif",
+    "image/avif": "avif",
+    "image/gif": "gif"
+  };
+  return map[mime] || "";
+}
+function bytesToBase64(bytes) {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+async function blobToDataUrl(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return "data:" + (blob.type || "image/jpeg") + ";base64," + bytesToBase64(bytes);
+}
+async function loadStickerReferences(env) {
+  const rows = await env.DB.prepare(
+    "SELECT id, keyword, display_name, image_key FROM stickers ORDER BY keyword COLLATE NOCASE LIMIT ?"
+  ).bind(MAX_STICKER_REFERENCES).all();
+  const references = [];
+  for (const row of rows.results || []) {
+    const object = await env.STICKERS_BUCKET.get(row.image_key);
+    if (!object) continue;
+    const mime = object.httpMetadata?.contentType || "image/jpeg";
+    references.push({
+      keyword: row.keyword,
+      display_name: row.display_name,
+      data_url: await blobToDataUrl(new Blob([await object.arrayBuffer()], { type: mime }))
+    });
+  }
+  return references;
+}
+async function callVisionAI(env, imageData, references) {
+  const content = [
+    { type: "input_text", text: SYSTEM_PROMPT },
+    { type: "input_image", image_url: imageData, detail: "high" }
+  ];
+  for (const reference of references) {
+    content.push({
+      type: "input_text",
+      text: "Image de référence de sticker classée " + reference.keyword + " (" + reference.display_name + "). Utilise-la uniquement pour comparer le sticker visible."
+    });
+    content.push({ type: "input_image", image_url: reference.data_url, detail: "high" });
+  }
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + env.OPENAI_API_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: OPENAI_MODEL,
+      store: false,
+      input: [{ role: "user", content }]
+    })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error?.message || "Erreur OpenAI HTTP " + response.status);
+  const output = data.output_text || (data.output || [])
+    .flatMap(item => item.content || [])
+    .filter(item => item.type === "output_text")
+    .map(item => item.text)
+    .join("\n");
+  const cleaned = String(output).trim()
+    .replace(/^\x60{3}(?:json)?\s*/i, "")
+    .replace(/\s*\x60{3}$/i, "");
+  return JSON.parse(cleaned);
+}
+async function trimUserHistory(env, userId) {
+  const result = await env.DB.prepare(
+    "SELECT id, image_key FROM identification_history WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT -1 OFFSET ?"
+  ).bind(userId, HISTORY_LIMIT).all();
+  for (const row of result.results || []) {
+    if (row.image_key) await env.STICKERS_BUCKET.delete(row.image_key);
+    await env.DB.prepare("DELETE FROM identification_history WHERE id = ? AND user_id = ?")
+      .bind(row.id, userId).run();
+  }
+}
+async function identify(request, env, origin, user) {
+  if (!env.OPENAI_API_KEY) return errorResponse("Secret OPENAI_API_KEY manquant dans Cloudflare.", 500, origin);
+  let form;
+  try {
+    form = await request.formData();
+  } catch {
+    return errorResponse("Envoi invalide. Recharge l'application puis réessaie.", 400, origin);
+  }
+  const imageData = form.get("image");
+  const original = form.get("original_image");
+  if (typeof imageData !== "string" || imageData.length > MAX_AI_IMAGE_CHARS ||
+      !/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(imageData)) {
+    return errorResponse("Image d'analyse absente ou invalide. Formats IA acceptés : JPEG, PNG ou WEBP.", 400, origin);
+  }
+  if (!(original instanceof File) || !String(original.type || "").toLowerCase().startsWith("image/")) {
+    return errorResponse("La photo originale est manquante. Sélectionne à nouveau ta photo.", 400, origin);
+  }
+  if (original.size <= 0 || original.size > MAX_ORIGINAL_IMAGE_BYTES) {
+    return errorResponse("La photo originale doit peser moins de 12 Mo.", 413, origin);
+  }
+  const extension = imageExtension(original.type);
+  if (!extension) return errorResponse("Format original non pris en charge. Utilise JPEG, PNG, WEBP ou HEIC.", 415, origin);
+  let result;
+  try {
+    const references = await loadStickerReferences(env);
+    result = await callVisionAI(env, imageData, references);
+  } catch (error) {
+    return errorResponse("Erreur pendant l'identification.", 502, origin, error?.message || String(error));
+  }
+  const itemName = String(result.item_name || "").trim().slice(0, 140);
+  const reference = String(result.reference || "").trim().slice(0, 80);
+  const sticker = normalizeSticker(result.sticker || "");
+  const searchQuery = String(result.search_query || "").trim().slice(0, 140);
+  if (!searchQuery) return errorResponse("L'objet n'a pas pu être identifié avec assez de précision.", 422, origin);
+  const confidence = Math.max(0, Math.min(1, Number(result.confidence) || 0));
+  const id = uuid();
+  const createdAt = Math.floor(Date.now() / 1000);
+  const imageKey = "history/" + user.id + "/" + id + "." + extension;
+  try {
+    await env.STICKERS_BUCKET.put(imageKey, original.stream(), {
+      httpMetadata: { contentType: original.type || "application/octet-stream" },
+      customMetadata: { user_id: String(user.id), identification_id: id }
+    });
+    await env.DB.prepare(
+      "INSERT INTO identification_history (id, user_id, item_name, reference, sticker, search_query, confidence, notes, image_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(
+      id, user.id, itemName || "Objet identifié", reference, sticker, searchQuery,
+      confidence, String(result.notes || "").slice(0, 500), imageKey, createdAt
+    ).run();
+    await trimUserHistory(env, user.id);
+  } catch (error) {
+    await env.STICKERS_BUCKET.delete(imageKey).catch(() => {});
+    return errorResponse("Identification réussie mais sauvegarde de l'historique impossible.", 500, origin, error?.message || String(error));
+  }
+  return json({
+    item_name: itemName,
+    brand: String(result.brand || "").slice(0, 80),
+    model: String(result.model || "").slice(0, 100),
+    reference,
+    sticker,
+    search_query: searchQuery,
+    confidence,
+    notes: String(result.notes || "").slice(0, 500),
+    sticker_library_used: true,
+    history_id: id,
+    created_at: createdAt
+  }, 200, origin);
+}
+async function getHistory(request, env, origin, user) {
+  const url = new URL(request.url);
+  const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
+  let result;
+  if (q) {
+    const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
+    result = await env.DB.prepare(
+      "SELECT id, item_name, reference, sticker, search_query, confidence, notes, created_at FROM identification_history WHERE user_id = ? AND (item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY created_at DESC, id DESC LIMIT ?"
+    ).bind(user.id, like, like, like, like, HISTORY_LIMIT).all();
+  } else {
+    result = await env.DB.prepare(
+      "SELECT id, item_name, reference, sticker, search_query, confidence, notes, created_at FROM identification_history WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?"
+    ).bind(user.id, HISTORY_LIMIT).all();
+  }
+  return json({ history: result.results || [], limit: HISTORY_LIMIT }, 200, origin);
+}
+async function getHistoryImage(env, origin, user, id) {
+  const row = await env.DB.prepare(
+    "SELECT image_key FROM identification_history WHERE id = ? AND user_id = ? LIMIT 1"
+  ).bind(id, user.id).first();
+  if (!row) return errorResponse("Identification introuvable.", 404, origin);
+  const object = await env.STICKERS_BUCKET.get(row.image_key);
+  if (!object) return errorResponse("Photo introuvable.", 404, origin);
+  const headers = new Headers({
+    "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
+    "Cache-Control": "private, no-store, max-age=0",
+    "X-Content-Type-Options": "nosniff",
+    ...corsHeaders(origin)
+  });
+  return new Response(object.body, { headers });
+}
+async function deleteHistoryItem(env, origin, user, id) {
+  const row = await env.DB.prepare(
+    "SELECT image_key FROM identification_history WHERE id = ? AND user_id = ? LIMIT 1"
+  ).bind(id, user.id).first();
+  if (!row) return errorResponse("Identification introuvable.", 404, origin);
+  if (row.image_key) await env.STICKERS_BUCKET.delete(row.image_key);
+  await env.DB.prepare("DELETE FROM identification_history WHERE id = ? AND user_id = ?")
+    .bind(id, user.id).run();
+  return json({ success: true }, 200, origin);
+}
+async function clearHistory(env, origin, user) {
+  const rows = await env.DB.prepare(
+    "SELECT image_key FROM identification_history WHERE user_id = ?"
+  ).bind(user.id).all();
+  for (const row of rows.results || []) if (row.image_key) await env.STICKERS_BUCKET.delete(row.image_key);
+  await env.DB.prepare("DELETE FROM identification_history WHERE user_id = ?").bind(user.id).run();
+  return json({ success: true, deleted: (rows.results || []).length }, 200, origin);
+}
+async function stickerRoutes(request, env, origin, url) {
+  const auth = await verifyAdmin(request, env);
+  if (auth.error) return errorResponse(auth.error, auth.status, origin);
+  const method = request.method;
+  if (url.pathname === "/stickers" && method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT id, keyword, display_name, created_at, updated_at FROM stickers ORDER BY keyword COLLATE NOCASE, updated_at DESC"
+    ).all();
+    return json({ stickers: result.results || [] }, 200, origin);
+  }
+  if (url.pathname === "/stickers" && method === "POST") {
+    const form = await request.formData();
+    const keyword = String(form.get("keyword") || "").trim().toUpperCase().slice(0, 40);
+    const displayName = String(form.get("display_name") || "").trim().slice(0, 80);
+    const image = form.get("image");
+    if (!keyword || !displayName || !(image instanceof File)) return errorResponse("Mot-clé, nom et image obligatoires.", 400, origin);
+    if (!image.type.startsWith("image/") || image.size > MAX_STICKER_IMAGE_BYTES) return errorResponse("Image invalide ou supérieure à 3 Mo.", 413, origin);
+    const ext = imageExtension(image.type);
+    if (!ext) return errorResponse("Format d'image non pris en charge.", 415, origin);
+    const id = uuid(), now = Math.floor(Date.now() / 1000), key = "stickers/" + id + "." + ext;
+    await env.STICKERS_BUCKET.put(key, image.stream(), { httpMetadata: { contentType: image.type } });
+    await env.DB.prepare("INSERT INTO stickers (id, keyword, display_name, image_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(id, keyword, displayName, key, now, now).run();
+    return json({ success: true, id }, 201, origin);
+  }
+  const match = url.pathname.match(/^\/stickers\/([^/]+)(?:\/image)?$/);
+  if (!match) return errorResponse("Not found", 404, origin);
+  const id = decodeURIComponent(match[1]);
+  const imageRoute = url.pathname.endsWith("/image");
+  const row = await env.DB.prepare("SELECT id, keyword, display_name, image_key FROM stickers WHERE id = ?").bind(id).first();
+  if (!row) return errorResponse("Sticker introuvable.", 404, origin);
+  if (imageRoute && method === "GET") {
+    const object = await env.STICKERS_BUCKET.get(row.image_key);
+    if (!object) return errorResponse("Image introuvable.", 404, origin);
+    return new Response(object.body, { headers: {
+      "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
+      "Cache-Control": "private, no-store",
+      ...corsHeaders(origin)
+    }});
+  }
+  if (imageRoute) return errorResponse("Method not allowed", 405, origin);
+  if (method === "PUT") {
+    const form = await request.formData();
+    const keyword = String(form.get("keyword") || row.keyword).trim().toUpperCase().slice(0, 40);
+    const displayName = String(form.get("display_name") || row.display_name).trim().slice(0, 80);
+    const image = form.get("image");
+    let imageKey = row.image_key;
+    if (image instanceof File && image.size > 0) {
+      if (!image.type.startsWith("image/") || image.size > MAX_STICKER_IMAGE_BYTES) return errorResponse("Image invalide ou supérieure à 3 Mo.", 413, origin);
+      const ext = imageExtension(image.type);
+      if (!ext) return errorResponse("Format d'image non pris en charge.", 415, origin);
+      imageKey = "stickers/" + id + "." + ext;
+      await env.STICKERS_BUCKET.put(imageKey, image.stream(), { httpMetadata: { contentType: image.type } });
+      if (row.image_key !== imageKey) await env.STICKERS_BUCKET.delete(row.image_key);
+    }
+    await env.DB.prepare("UPDATE stickers SET keyword = ?, display_name = ?, image_key = ?, updated_at = ? WHERE id = ?")
+      .bind(keyword, displayName, imageKey, Math.floor(Date.now() / 1000), id).run();
+    return json({ success: true }, 200, origin);
+  }
+  if (method === "DELETE") {
+    await env.STICKERS_BUCKET.delete(row.image_key);
+    await env.DB.prepare("DELETE FROM stickers WHERE id = ?").bind(id).run();
+    return json({ success: true }, 200, origin);
+  }
+  return errorResponse("Method not allowed", 405, origin);
+}
 
 export default {
   async fetch(request, env) {
-    const origin = request.headers.get("Origin") || "";
-    if (origin && origin !== ALLOWED_ORIGIN) return new Response("Forbidden", { status: 403 });
-    if (request.method === "OPTIONS") {
-      return new Response(null, {
-        headers: {
-          "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type, Accept",
-          "Access-Control-Max-Age": "86400",
-          "Vary": "Origin"
-        }
-      });
-    }
+    const origin = request.headers.get("Origin") || ALLOWED_ORIGIN;
+    if (origin !== ALLOWED_ORIGIN) return new Response("Forbidden", { status: 403 });
+    if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders(origin) });
     const url = new URL(request.url);
-    if (url.pathname !== "/identify") return json({ error: "Not found" }, 404);
-    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
-    if (!env.OPENAI_API_KEY) return json({ error: "Secret OPENAI_API_KEY manquant dans Cloudflare." }, 500);
-
     try {
-      const body = await request.json();
-      const image = body?.image;
-      if (typeof image !== "string" || image.length > MAX_IMAGE_CHARS) {
-        return json({ error: "Image absente ou trop volumineuse. Essaie une photo plus légère." }, 400);
+      if (url.pathname === "/" || url.pathname === "/health") {
+        return json({ status: "ok", service: "cotepop-vision", history_limit: HISTORY_LIMIT }, 200, origin);
       }
-      if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(image)) {
-        return json({ error: "Format accepté : JPEG, PNG ou WEBP." }, 400);
+      requireBindings(env);
+      if (url.pathname === "/identify") {
+        if (request.method !== "POST") return errorResponse("Method not allowed", 405, origin);
+        const user = await authenticate(request, env);
+        if (!user) return errorResponse("Session expirée. Reconnecte-toi à CotePop.", 401, origin);
+        return identify(request, env, origin, user);
       }
-
-      const prompt = [
-        "Tu es un expert en identification d'objets de collection et produits de seconde main.",
-        "Analyse uniquement ce qui est visible. Lis les textes et références visibles sur la boîte ou l'objet.",
-        "Identifie l'objet le plus précisément possible, sans inventer une référence ou une édition.",
-        "Prépare une requête courte et utile pour rechercher le même objet sur eBay, Vinted et Leboncoin.",
-        "Si l'objet est une figurine Funko, indique le nom du personnage et le numéro Pop uniquement s'il est lisible ou certain.",
-        "Réponds uniquement avec un objet JSON valide contenant : item_name (nom descriptif), brand (marque ou chaîne vide), model (modèle ou chaîne vide), reference (référence visible ou chaîne vide), search_query (mots-clés de recherche, sans mots incertains), confidence (nombre entre 0 et 1), notes (limite ou détail utile, chaîne vide si rien).",
-        "Si l'identification est incertaine, indique-le dans notes et garde search_query prudent."
-      ].join(" ");
-
-      const aiResponse = await fetch("https://api.openai.com/v1/responses", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${env.OPENAI_API_KEY}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: "gpt-4.1-mini",
-          store: false,
-          input: [{
-            role: "user",
-            content: [
-              { type: "input_text", text: prompt },
-              { type: "input_image", image_url: image, detail: "high" }
-            ]
-          }]
-        })
-      });
-      const aiData = await aiResponse.json();
-      if (!aiResponse.ok) {
-        return json({ error: "Erreur de l'API OpenAI.", details: aiData?.error?.message || `HTTP ${aiResponse.status}` }, aiResponse.status);
+      if (url.pathname === "/history" || url.pathname.startsWith("/history/")) {
+        const user = await authenticate(request, env);
+        if (!user) return errorResponse("Session expirée. Reconnecte-toi à CotePop.", 401, origin);
+        if (url.pathname === "/history" && request.method === "GET") return getHistory(request, env, origin, user);
+        if (url.pathname === "/history" && request.method === "DELETE") return clearHistory(env, origin, user);
+        const match = url.pathname.match(/^\/history\/([^/]+)(?:\/image)?$/);
+        if (!match) return errorResponse("Not found", 404, origin);
+        const id = decodeURIComponent(match[1]);
+        if (url.pathname.endsWith("/image") && request.method === "GET") return getHistoryImage(env, origin, user, id);
+        if (!url.pathname.endsWith("/image") && request.method === "DELETE") return deleteHistoryItem(env, origin, user, id);
+        return errorResponse("Method not allowed", 405, origin);
       }
-
-      const outputText = aiData.output_text || (aiData.output || [])
-        .flatMap(item => item.content || [])
-        .filter(item => item.type === "output_text")
-        .map(item => item.text)
-        .join("\n");
-      let result;
-      try {
-        const cleaned = outputText.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "");
-        result = JSON.parse(cleaned);
-      } catch {
-        return json({ error: "La réponse de l'IA n'a pas pu être interprétée. Réessaie avec une autre photo." }, 502);
+      if (url.pathname === "/stickers" || url.pathname.startsWith("/stickers/")) {
+        return stickerRoutes(request, env, origin, url);
       }
-      const searchQuery = String(result.search_query || "").trim().slice(0, 140);
-      if (!searchQuery) return json({ error: "L'objet n'a pas pu être identifié avec assez de précision." }, 422);
-      return json({
-        item_name: String(result.item_name || "").slice(0, 140),
-        brand: String(result.brand || "").slice(0, 80),
-        model: String(result.model || "").slice(0, 100),
-        reference: String(result.reference || "").slice(0, 80),
-        search_query: searchQuery,
-        confidence: Math.max(0, Math.min(1, Number(result.confidence) || 0)),
-        notes: String(result.notes || "").slice(0, 240)
-      });
+      return errorResponse("Not found", 404, origin);
     } catch (error) {
-      return json({ error: "Erreur pendant l'identification.", details: error?.message || String(error) }, 500);
+      return errorResponse("Erreur interne du Worker.", 500, origin, error?.message || String(error));
     }
   }
 };
