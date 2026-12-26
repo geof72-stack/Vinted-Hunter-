@@ -364,6 +364,7 @@ document.getElementById("deleteBtn").addEventListener("click", () => {
 const stickersTab = document.getElementById("stickersTab");
 const stickersPanel = document.getElementById("stickersPanel");
 const historyPanel = document.getElementById("historyPanel");
+const collectionPanel = document.getElementById("collectionPanel");
 const stickerForm = document.getElementById("stickerForm");
 const stickerList = document.getElementById("stickerList");
 const stickerStatus = document.getElementById("stickerAdminStatus");
@@ -525,9 +526,11 @@ document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener(
   quotesPanel.hidden = tab !== "quotes";
   stickersPanel.hidden = tab !== "stickers";
   historyPanel.hidden = tab !== "history";
+  collectionPanel.hidden = tab !== "collection";
   document.querySelectorAll(".tab-btn").forEach(item => item.classList.toggle("active", item === button));
   if (tab === "stickers") renderStickerLibrary();
   if (tab === "history") loadHistory();
+  if (tab === "collection") loadCollection();
 }));
 
 // Recherche Cotes : liens directs et estimation automatique des prix eBay.
@@ -815,6 +818,175 @@ clearHistoryButton.addEventListener("click", async () => {
   } finally {
     clearHistoryButton.disabled = false;
   }
+});
+
+
+// Ma Collection : espace privé synchronisé avec Cloudflare D1 et les photos R2.
+const collectionPanel = document.getElementById("collectionPanel");
+const collectionList = document.getElementById("collectionList");
+const collectionStatus = document.getElementById("collectionStatus");
+const collectionAddStatus = document.getElementById("collectionAddStatus");
+const collectionCount = document.getElementById("collectionCount");
+const collectionSearchInput = document.getElementById("collectionSearchInput");
+const collectionCameraInput = document.getElementById("collectionCameraInput");
+const collectionGalleryInput = document.getElementById("collectionGalleryInput");
+const collectionPhotoPreview = document.getElementById("collectionPhotoPreview");
+const collectionAddButton = document.getElementById("collectionAddButton");
+let collectionPhoto = null;
+let collectionSearchTimer = null;
+let collectionImageUrls = [];
+function revokeCollectionImages() {
+  collectionImageUrls.forEach(url => URL.revokeObjectURL(url));
+  collectionImageUrls = [];
+}
+async function collectionRequest(path, options = {}) {
+  const response = await fetch(VISION_WORKER_URL + path, {
+    ...options,
+    headers: stickerHeaders(options.headers || {})
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.details || data.error || "Erreur HTTP " + response.status);
+  return data;
+}
+function setCollectionPhoto(file) {
+  collectionPhoto = file || null;
+  collectionPhotoPreview.hidden = !collectionPhoto;
+  collectionAddButton.disabled = !collectionPhoto;
+  if (collectionPhoto) {
+    const url = URL.createObjectURL(collectionPhoto);
+    collectionPhotoPreview.onload = () => URL.revokeObjectURL(url);
+    collectionPhotoPreview.src = url;
+    collectionAddStatus.textContent = "Photo prête. Vérifie que le nom et le numéro de la boîte sont lisibles.";
+  } else {
+    collectionPhotoPreview.removeAttribute("src");
+    collectionAddStatus.textContent = "";
+  }
+}
+document.getElementById("collectionCameraButton").addEventListener("click", () => collectionCameraInput.click());
+document.getElementById("collectionGalleryButton").addEventListener("click", () => collectionGalleryInput.click());
+collectionCameraInput.addEventListener("change", () => setCollectionPhoto(collectionCameraInput.files?.[0]));
+collectionGalleryInput.addEventListener("change", () => setCollectionPhoto(collectionGalleryInput.files?.[0]));
+collectionAddButton.addEventListener("click", async () => {
+  if (!collectionPhoto) return;
+  collectionAddButton.disabled = true;
+  collectionAddButton.textContent = "Identification en cours…";
+  collectionAddStatus.textContent = "L'IA identifie la Pop et vérifie si elle est déjà dans ta collection…";
+  try {
+    const imageData = await readAndResizePhoto(collectionPhoto);
+    const form = new FormData();
+    form.append("image", imageData);
+    form.append("original_image", collectionPhoto, collectionPhoto.name || "cotepop-collection");
+    const result = await collectionRequest("/collection/add", { method: "POST", body: form });
+    collectionAddStatus.textContent = result.item.item_name + " a été ajoutée dans " + result.item.license + " !";
+    setCollectionPhoto(null);
+    collectionCameraInput.value = "";
+    collectionGalleryInput.value = "";
+    await loadCollection();
+  } catch (error) {
+    collectionAddStatus.textContent = error.message;
+  } finally {
+    collectionAddButton.disabled = !collectionPhoto;
+    collectionAddButton.textContent = "Identifier et ajouter à ma collection";
+  }
+});
+async function loadCollection() {
+  collectionStatus.textContent = "Chargement de ta collection…";
+  collectionList.innerHTML = "";
+  revokeCollectionImages();
+  try {
+    const query = collectionSearchInput.value.trim();
+    const data = await collectionRequest("/collection" + (query ? "?q=" + encodeURIComponent(query) : ""));
+    const items = Array.isArray(data.items) ? data.items : [];
+    collectionCount.textContent = String(items.length);
+    collectionStatus.textContent = items.length ? items.length + " Pop(s) affichée(s), classées par licence." : "Ta collection est vide pour le moment.";
+    if (!items.length) {
+      collectionList.innerHTML = '<div class="empty">Ajoute ta première Pop en la photographiant ci-dessus.</div>';
+      return;
+    }
+    const groups = new Map();
+    items.forEach(item => {
+      const license = item.license || "Licence à identifier";
+      if (!groups.has(license)) groups.set(license, []);
+      groups.get(license).push(item);
+    });
+    for (const [license, groupItems] of groups) {
+      const section = document.createElement("section");
+      section.className = "collection-category";
+      const heading = document.createElement("h3");
+      heading.textContent = license + " · " + groupItems.length;
+      const cards = document.createElement("div");
+      cards.className = "collection-cards";
+      for (const item of groupItems) {
+        const card = document.createElement("article");
+        card.className = "collection-item";
+        const image = document.createElement("img");
+        image.className = "collection-thumb";
+        image.alt = "Photo originale de " + item.item_name;
+        image.loading = "lazy";
+        const info = document.createElement("div");
+        info.className = "collection-item-info";
+        const title = document.createElement("strong");
+        title.textContent = item.item_name || "Pop sans nom";
+        const details = document.createElement("p");
+        details.className = "history-details";
+        details.textContent = ["N° " + (item.reference || "non renseigné"), item.sticker].filter(Boolean).join(" · ");
+        const actions = document.createElement("div");
+        actions.className = "history-actions";
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "secondary";
+        edit.textContent = "Modifier";
+        edit.addEventListener("click", async () => {
+          const newName = prompt("Nom du personnage :", item.item_name || "");
+          if (newName === null) return;
+          const newLicense = prompt("Licence / catégorie :", item.license || "");
+          if (newLicense === null) return;
+          const newReference = prompt("Numéro Funko :", item.reference || "");
+          if (newReference === null) return;
+          const newSticker = prompt("Sticker (laisser vide si aucun) :", item.sticker || "");
+          if (newSticker === null) return;
+          try {
+            await collectionRequest("/collection/" + encodeURIComponent(item.id), {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ item_name: newName, license: newLicense, reference: newReference, sticker: newSticker })
+            });
+            await loadCollection();
+          } catch (error) { collectionStatus.textContent = "Modification impossible : " + error.message; }
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "history-delete";
+        remove.textContent = "Supprimer";
+        remove.addEventListener("click", async () => {
+          if (!confirm("Supprimer cette Pop et sa photo originale de ta collection ?")) return;
+          try {
+            await collectionRequest("/collection/" + encodeURIComponent(item.id), { method: "DELETE" });
+            await loadCollection();
+          } catch (error) { collectionStatus.textContent = "Suppression impossible : " + error.message; }
+        });
+        actions.append(edit, remove);
+        info.append(title, details, actions);
+        card.append(image, info);
+        cards.append(card);
+        try {
+          const response = await fetch(VISION_WORKER_URL + "/collection/" + encodeURIComponent(item.id) + "/image", { headers: stickerHeaders() });
+          if (!response.ok) throw new Error("Photo indisponible");
+          const objectUrl = URL.createObjectURL(await response.blob());
+          collectionImageUrls.push(objectUrl);
+          image.src = objectUrl;
+        } catch { image.classList.add("history-image-missing"); }
+      }
+      section.append(heading, cards);
+      collectionList.append(section);
+    }
+  } catch (error) {
+    collectionStatus.textContent = "Impossible de charger Ma Collection : " + error.message;
+  }
+}
+collectionSearchInput.addEventListener("input", () => {
+  clearTimeout(collectionSearchTimer);
+  collectionSearchTimer = setTimeout(loadCollection, 300);
 });
 
 // Recherche eBay via le Worker Cloudflare : les identifiants restent côté serveur.
