@@ -213,6 +213,10 @@
 .collection-quote-total{display:grid;gap:3px;padding:9px;margin-bottom:3px;text-align:center;border-radius:9px;background:#172b40}
 .collection-quote-total span{font-size:12px;color:#b8c5d6}
 .collection-quote-total strong{font-size:24px;color:#67e8f9}
+.collection-quote-total .collection-quote-value{display:flex;align-items:center;justify-content:center;gap:8px}
+.collection-quote-trend{font-size:25px;font-weight:900;line-height:1}
+.collection-quote-trend.is-up{color:#35d07f}
+.collection-quote-trend.is-down{color:#ff5555}
 .collection-quote-total small,.collection-quote-row small{font-size:11px;color:#9aaabd}
 .collection-quote-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px;padding:7px 2px;border-bottom:1px solid #26364d;font-size:13px}
 .collection-quote-row strong{font-size:14px}
