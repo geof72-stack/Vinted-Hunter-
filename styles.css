@@ -255,3 +255,11 @@
 .collection-cards[hidden]{display:none}
 .collection-category-heading{cursor:default}
 .collection-license-total{flex:0 0 auto}
+
+/* Cotes de collection sauvegardees et rafraichissement manuel */
+.collection-grand-total{flex-wrap:wrap}
+.collection-refresh-quotes{flex:0 0 100%;width:100%;margin-top:5px;padding:12px 16px;border:0;border-radius:12px;background:#b4232f;color:#fff;font-size:14px;font-weight:800;cursor:pointer}
+.collection-refresh-quotes:disabled{opacity:.65;cursor:wait}
+.collection-quote-breakdown{display:grid;gap:4px;margin-top:8px}
+.collection-quote-breakdown>div{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#aab8ca}
+.collection-quote-breakdown strong{color:#e2e8f0}
