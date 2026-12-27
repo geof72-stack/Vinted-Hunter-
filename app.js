@@ -1742,7 +1742,9 @@ async function fetchCollectionVintedStats(item) {
   const stickers = Array.isArray(item.stickers) && item.stickers.length ? item.stickers.slice(0,3) :
     (item.sticker ? [{keyword:String(item.sticker),display_name:String(item.sticker)}] : []);
   const stickerTerms = stickers.map(s=>s.keyword||s.display_name).filter(Boolean);
-  const nameWords=name.split(/\\s+/).filter(Boolean), identity=nameWords.length?nameWords[nameWords.length-1]:"";
+  const nameWords=name.split(/\s+/).filter(Boolean), identity=nameWords.length?nameWords[nameWords.length-1]:"";
+  const referencePattern = reference
+    ? new RegExp("(^|[^\\p{L}\\p{N}])" + reference.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\  const nameWords=name.split(/\\s+/).filter(Boolean), identity=nameWords.length?nameWords[nameWords.length-1]:"";
   const queries=buildThreeVintedQueries([name,reference,...stickerTerms].filter(Boolean).join(" "));
   if(!queries.length)return getVintedStats({items:[]},stickers,{queries:0,successfulQueries:0,searchReturned:0,identityRejected:0,referenceRejected:0,errors:[]});
   const responses=await Promise.allSettled(queries.map(async query=>{
@@ -1761,6 +1763,32 @@ async function fetchCollectionVintedStats(item) {
       const hasReference=reference&&title.includes(reference.toLocaleLowerCase("fr"));
       if(!hasIdentity){identityRejected++;continue;}
       if(reference&&!hasReference&&!listingMatchesAllStickers(entry,stickers,["title"])){referenceRejected++;continue;}
+      const key=String(entry.itemId||entry.id||entry.url||entry.itemWebUrl||(String(entry.title||"")+"|"+String(entry.price||"")).toLocaleLowerCase("fr"));
+      if(!merged.has(key))merged.set(key,entry);
+    }
+  }") + "(?=$|[^\\p{L}\\p{N}])", "iu")
+    : null;
+  const queries=buildThreeVintedQueries([name,reference,...stickerTerms].filter(Boolean).join(" "));
+  if(!queries.length)return getVintedStats({items:[]},stickers,{queries:0,successfulQueries:0,searchReturned:0,identityRejected:0,referenceRejected:0,errors:[]});
+  const responses=await Promise.allSettled(queries.map(async query=>{
+    const url=new URL("/vinted-search",LEBONCOIN_WORKER_URL);url.searchParams.set("q",query);
+    url.searchParams.set("brand_ids",QUOTE_VINTED_BRAND_IDS.join(","));return collectionFetchJson(url);
+  }));
+  const merged=new Map();let successful=0,searchReturned=0,identityRejected=0,referenceRejected=0;const errors=[];
+  for(const result of responses){
+    if(result.status!=="fulfilled"){errors.push(result.reason?.message||"Recherche Vinted indisponible");continue;}
+    successful++;
+    const entries=Array.isArray(result.value.items)?result.value.items:[];
+    searchReturned+=entries.length;
+    for(const entry of entries){
+      const title=String(entry?.title||"");
+      const normalizedTitle=title.toLocaleLowerCase("fr");
+      const hasIdentity=identity?normalizedTitle.includes(identity.toLocaleLowerCase("fr")):true;
+      const hasReference=referencePattern ? referencePattern.test(title) : true;
+      if(!hasIdentity){identityRejected++;continue;}
+      // Une référence Funko renseignée est obligatoire dans le titre.
+      // Un sticker ne peut jamais remplacer la référence manquante.
+      if(!hasReference){referenceRejected++;continue;}
       const key=String(entry.itemId||entry.id||entry.url||entry.itemWebUrl||(String(entry.title||"")+"|"+String(entry.price||"")).toLocaleLowerCase("fr"));
       if(!merged.has(key))merged.set(key,entry);
     }
