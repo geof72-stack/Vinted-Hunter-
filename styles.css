@@ -244,4 +244,4 @@
 #collectionEditDialog .actions{display:flex;align-items:center;gap:8px;margin-top:8px}
 #collectionEditDialog .spacer{flex:1}
 .search-sticker-option:disabled{opacity:.55}
-@media(max-width:420px){.search-sticker-results{grid-template-columns:1fr}.quote-sticker-filter{margin-top:12px}}
+@media(max-width:420px){#quoteStickerResults,#collectionStickerResults{grid-template-columns:1fr}.quote-sticker-filter{margin-top:12px}}
