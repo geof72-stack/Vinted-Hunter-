@@ -81,13 +81,25 @@ function normalizeSearchTerms(value) {
   // Normalisation de l'espacement uniquement : ne jamais modifier la saisie en cours.
   return String(value || "").replace(/[\s\u00A0]+/g, " ").trim();
 }
+function removeDefaultExcludedKeywords(value) {
+  // Mots descriptifs à ne jamais envoyer dans les recherches marketplaces.
+  const excluded = new Set(["signé", "signée", "signed", "signature", "damage", "damaged", "abîmée", "abimé"]);
+  return String(value || "")
+    .split(/\s+/)
+    .filter(token => {
+      const word = token.toLocaleLowerCase("fr").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+      return !excluded.has(word);
+    })
+    .join(" ");
+}
+
 function normalizeQueryTerms(value) {
   // Au lancement de la recherche seulement, « + » devient un séparateur de mots.
-  return normalizeSearchTerms(String(value || "").replace(/\+/g, " "));
+  return normalizeSearchTerms(removeDefaultExcludedKeywords(String(value || "").replace(/\+/g, " ")));
 }
 
 function removeParentheticalInfo(value) {
-  return normalizeSearchTerms(String(value || "").replace(/\([^)]*\)/g, " ").replace(/[\[\]{}]/g, " "));
+  return normalizeSearchTerms(removeDefaultExcludedKeywords(String(value || "").replace(/\([^)]*\)/g, " ").replace(/[\[\]{}]/g, " ")));
 }
 
 function buildThreeVintedQueries(value) {
