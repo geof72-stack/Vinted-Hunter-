@@ -40,6 +40,21 @@ function matches(title, query) {
   const titleWords = new Set(words(title));
   return words(query).every(word => titleWords.has(word));
 }
+function matchesEbay(title, query) {
+  const ignored = new Set(["funko", "pop"]);
+  const required = words(query).filter(word => !ignored.has(word) && !/^\\d+$/.test(word));
+  const available = new Set(words(title));
+  return required.every(word => available.has(word));
+}
+function hasCustomExcluded(item, listing) {
+  const excluded = (item.excluded || []).flatMap(words);
+  const titleWords = new Set(words([listing.title, listing.description, listing.condition].filter(Boolean).join(" ")));
+  return excluded.some(word => titleWords.has(word));
+}
+function vintedQuery(item) {
+  return [item.keywords || "", ...(item.stickers || []).map(s => s.keyword || s.display_name || "").filter(Boolean)]
+    .join(" ").replace(/\\s+/g," ").trim();
+}
 const EXCLUDED = new Set(["signe","signee","signed","signature","damage","damaged","abimee","abime","autographed","autograph"]);
 function isExcluded(item) {
   const all = words([item.title,item.description,item.condition].filter(Boolean).join(" "));
@@ -110,7 +125,7 @@ async function searchEbay(q, item, env) {
         platform: "eBay",
         market
       };
-      if (listing.id && matches(listing.title, q) && !isExcluded(listing) && inPriceRange(item, listing)) results.push(listing);
+      if (listing.id && matchesEbay(listing.title, q) && !isExcluded(listing) && !hasCustomExcluded(item, listing) && inPriceRange(item, listing)) results.push(listing);
     }
   }
   return results;
@@ -126,7 +141,7 @@ async function searchVinted(q, item, env) {
   url.searchParams.set("q", q);
   url.searchParams.set("brand_ids", DEFAULT_BRANDS.join(","));
   const body = await getJson(url, { headers: { Accept: "application/json" } });
-  return (body.items || []).filter(x => matches(x.title,q) && !isExcluded(x) && inPriceRange(item,x))
+  return (body.items || []).filter(x => matches(x.title,q) && !isExcluded(x) && !hasCustomExcluded(item,x) && inPriceRange(item,x))
     .map(x => ({ id:String(x.id || x.url), title:x.title, price:Number(x.price), currency:x.currency || "EUR", url:x.url, image:x.image || "", platform:"Vinted", market:"FR" }))
     .filter(x => x.id);
 }
@@ -209,9 +224,6 @@ async function loadActiveSearches(env) {
   return result.results || [];
 }
 async function deliverListing(env, subscribers, listing, searchKey, query) {
-  const subscriptions = await env.DB.prepare(
-    "SELECT id, endpoint, subscription_json FROM cotepop_push_subscriptions WHERE user_id = ?"
-  ).bind(subscribers[0].user_id).all();
   const users = [...new Set(subscribers.map(x=>x.user_id))];
   const rows = await env.DB.prepare(
     "SELECT id, endpoint, subscription_json FROM cotepop_push_subscriptions WHERE user_id IN ("+users.map(()=>"?").join(",")+")"
@@ -270,9 +282,9 @@ async function runScheduled(env) {
     let item;
     try { item = JSON.parse(row.payload_json); } catch (_) { continue; }
     if (!item.enabled) continue;
-    const query = queryFor(item);
-    if (!query) continue;
     for (const provider of ["vinted","ebay","leboncoin","whatnot"]) {
+      const query = queryFor(item, provider);
+      if (!query) continue;
       const descriptor = { provider, query:normalize(query), minPrice:Number(item.minPrice)||0, maxPrice:Number(item.maxPrice)||0, brands:provider==="vinted"?DEFAULT_BRANDS:[], excluded:item.excluded||[] };
       const key = await hash(stableString(descriptor));
       if (!groups.has(key)) groups.set(key,{ key,provider,query,item,subscribers:[] });
