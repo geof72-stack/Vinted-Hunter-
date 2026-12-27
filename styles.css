@@ -230,7 +230,7 @@
 .search-sticker-filter{margin-top:14px;display:grid;gap:8px}
 .search-sticker-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:300px;overflow:auto}
 .search-sticker-option{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid #34445e;border-radius:12px;background:#121d30;color:#e2e8f0;text-align:left}
-.search-sticker-option img{width:54px;height:54px;flex:0 0 54px;object-fit:contain;border-radius:8px;background:#0b1424}
+.search-sticker-option img{display:block;width:54px;height:54px;flex:0 0 54px;margin:0;object-fit:contain;border-radius:8px;background:#0b1424}
 .search-sticker-option span{display:grid;gap:3px;min-width:0}
 .search-sticker-option strong{font-size:13px;overflow-wrap:anywhere}
 .search-sticker-option small{font-size:11px;color:#94a3b8}
