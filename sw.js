@@ -27,14 +27,15 @@ self.addEventListener("notificationclick", event => {
   if (!target || !/^https:\/\//i.test(target)) return;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const targetUrl = new URL(target);
     for (const client of windows) {
-      if ("focus" in client) {
+      if (targetUrl.origin === self.location.origin && "focus" in client) {
         await client.focus();
-        if ("navigate" in client) await client.navigate(target);
+        if ("navigate" in client) await client.navigate(targetUrl.href);
         return;
       }
     }
-    if (self.clients.openWindow) await self.clients.openWindow(target);
+    if (self.clients.openWindow) await self.clients.openWindow(targetUrl.href);
   })());
 });
 
