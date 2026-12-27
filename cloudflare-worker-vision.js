@@ -530,7 +530,7 @@ async function updateCollectionItem(request, env, origin, user, id) {
   return json({ success: true }, 200, origin);
 }
 async function saveCollectionQuotes(request, env, origin, user, id) {
-  const row = await env.DB.prepare("SELECT id FROM collection_items WHERE id = ? AND user_id = ? LIMIT 1").bind(id, user.id).first();
+  const row = await env.DB.prepare("SELECT id, quote_cache_json FROM collection_items WHERE id = ? AND user_id = ? LIMIT 1").bind(id, user.id).first();
   if (!row) return errorResponse("Pop introuvable dans ta collection.", 404, origin);
   let body;
   try { body = await request.json(); } catch { return errorResponse("Données de cotes invalides.", 400, origin); }
@@ -541,8 +541,20 @@ async function saveCollectionQuotes(request, env, origin, user, id) {
     value: Number(q?.value),
     count: Math.max(0, Math.min(100000, Math.floor(Number(q?.count) || 0)))
   })).filter(q => Number.isFinite(q.value) && q.value >= 0 && q.value <= 10000000) : [];
+  let previousCache = null;
+  try { previousCache = JSON.parse(row.quote_cache_json || "null"); } catch {}
+  const previousAverage = Number(previousCache?.average);
+  const hasPrevious = Number.isFinite(previousAverage);
+  const trend = hasPrevious
+    ? average > previousAverage ? "up" : average < previousAverage ? "down" : "same"
+    : null;
   const updatedAt = Math.floor(Date.now() / 1000);
-  const cache = { average, quotes, updated_at: updatedAt };
+  const cache = {
+    average,
+    quotes,
+    updated_at: updatedAt,
+    ...(hasPrevious ? { previous_average: previousAverage, trend } : {})
+  };
   await env.DB.prepare("UPDATE collection_items SET quote_cache_json = ?, quotes_updated_at = ? WHERE id = ? AND user_id = ?")
     .bind(JSON.stringify(cache), updatedAt, id, user.id).run();
   return json({ success: true, quote_cache: cache }, 200, origin);
