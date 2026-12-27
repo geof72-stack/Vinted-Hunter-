@@ -313,10 +313,6 @@ async function saveActiveSearches(request, env, headers) {
   }
 
   await env.DB.batch(statements);
-  await env.DB.prepare(
-    "UPDATE users SET search_count = ? WHERE id = ?"
-  ).bind(cleaned.length, user.id).run();
-
   return json({ success: true, active_search_count: cleaned.length, max_active_searches: 3 }, 200, headers);
 }
 
