@@ -273,3 +273,10 @@
 .collection-quote-breakdown strong{color:#e2e8f0}
 
 .collection-quote-diagnostic{display:grid;gap:4px;margin-top:8px;padding:9px;border:1px solid #34465f;border-radius:8px;background:#111d30;color:#b8c5d6;font-size:11px;line-height:1.45;overflow-wrap:anywhere}.collection-quote-diagnostic strong{color:#67e8f9;font-size:12px}.collection-quote-diagnostic small{color:#ffb4a8}
+
+
+/* Bouton flottant de retour en haut, commun à tous les onglets */
+.scroll-top-button{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(22px,calc(env(safe-area-inset-bottom) + 12px));z-index:1000;width:48px;height:48px;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:#26364d;color:#fff;font-size:30px;font-weight:800;line-height:1;display:grid;place-items:center;box-shadow:0 4px 16px rgba(0,0,0,.35);cursor:pointer;opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .2s ease,transform .2s ease,visibility .2s ease}
+.scroll-top-button.is-visible{opacity:1;visibility:visible;transform:translateY(0)}
+.scroll-top-button:active{background:#36506f;transform:scale(.94)}
+@media(prefers-reduced-motion:reduce){.scroll-top-button{transition:none}}
