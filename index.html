@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="CotePop">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=20261227-v22-collection-totals-network-refresh">
+  <link rel="stylesheet" href="styles.css?v=20261227-v22-sticker-search-filter">
   <title>CotePop</title>
 </head>
 <body>
@@ -151,6 +151,13 @@
       </div>
       <label for="excluded">Mots à exclure (séparés par des virgules)</label>
       <input id="excluded" maxlength="200" placeholder="endommagé, sans boîte">
+      <section class="search-sticker-filter" aria-label="Filtre par stickers">
+        <label for="searchStickerQuery">Stickers (plusieurs choix possibles)</label>
+        <input id="searchStickerQuery" type="search" maxlength="80" placeholder="Rechercher un sticker par nom…">
+        <p class="field-help" id="searchStickerStatus">Chargement de la bibliothèque de stickers…</p>
+        <div id="searchStickerResults" class="search-sticker-results" aria-live="polite"></div>
+        <div id="searchStickerSelected" class="search-sticker-selected" aria-live="polite"></div>
+      </section>
       <label class="toggle"><input id="enabled" type="checkbox" checked> Recherche active</label>
       <div class="actions">
         <button type="button" class="secondary" id="deleteBtn" hidden>Supprimer</button>
@@ -161,6 +168,6 @@
     </form>
   </dialog>
   <script src="auth.js?v=20261224-admin-link-fix"></script>
-  <script src="app.js?v=20261227-v22-filter-leboncoin-descriptions"></script>
+  <script src="app.js?v=20261227-v22-sticker-search-filter"></script>
 </body>
 </html>
