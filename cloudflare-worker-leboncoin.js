@@ -138,6 +138,24 @@ function matchesQuery(title, queryWords) {
 // NORMALISATION DES RÉSULTATS VINTED REEFAPI
 // ==========================================
 
+// ReefAPI renvoie le nom de marque sur les annonces.
+// Quand ce champ est présent, on vérifie aussi qu'il correspond
+// exactement à Funko ou Funko Pop.
+function isAllowedFunkoBrand(item) {
+  const rawBrand =
+    item.brand?.name ??
+    item.brand ??
+    item.brand_name ??
+    "";
+
+  // Le filtre brand_ids côté ReefAPI reste la protection principale.
+  // Certains résultats peuvent ne pas exposer le nom de marque.
+  if (!rawBrand) return true;
+
+  const brand = normalizeText(rawBrand);
+  return brand === "funko" || brand === "funko pop";
+}
+
 function normalizeReefItem(item) {
   const priceObject =
     item.price && typeof item.price === "object"
@@ -274,7 +292,7 @@ async function searchVintedApiSh(q, brandIds, queryWords, env) {
 // RECHERCHE VINTED REEFAPI
 // ==========================================
 
-async function searchVintedReefApi(q, queryWords, env, apishError) {
+async function searchVintedReefApi(q, brandIds, queryWords, env, apishError) {
   if (!env.REEFAPI_API_KEY) {
     throw new Error(
       "Clé REEFAPI_API_KEY absente dans Cloudflare."
@@ -293,6 +311,7 @@ async function searchVintedReefApi(q, queryWords, env, apishError) {
       body: JSON.stringify({
         query: q,
         tld: "fr",
+        brand_ids: brandIds.map(String),
         per_page: 96,
         order: "newest_first"
       }),
@@ -312,7 +331,11 @@ async function searchVintedReefApi(q, queryWords, env, apishError) {
     };
   }
 
-  if (!reefResponse.ok || reefBody?.success === false) {
+  if (
+    !reefResponse.ok ||
+    reefBody?.ok === false ||
+    reefBody?.success === false
+  ) {
     const errorMessage =
       reefBody?.error?.message ||
       reefBody?.error ||
@@ -327,6 +350,9 @@ async function searchVintedReefApi(q, queryWords, env, apishError) {
     : [];
 
   const normalizedItems = reefItems
+    .filter(item => {
+      return isAllowedFunkoBrand(item);
+    })
     .filter(item => {
       return !hasExcludedCondition(
         item.title,
@@ -674,6 +700,7 @@ export default {
       try {
         const result = await searchVintedReefApi(
           q,
+          brandIds,
           queryWords,
           env,
           apishError
