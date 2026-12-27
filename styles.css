@@ -221,3 +221,15 @@
 .collection-category-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .collection-license-total{font-size:17px;font-weight:800;color:#67e8f9;white-space:nowrap}
 @media(max-width:420px){.collection-grand-total{padding:14px 12px}.collection-grand-total span{font-size:13px}.collection-grand-total strong{font-size:19px}.collection-license-total{font-size:15px}}
+
+/* Filtre multi-sélection de stickers dans une recherche */
+.search-sticker-filter{margin-top:14px;display:grid;gap:8px}
+.search-sticker-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:300px;overflow:auto}
+.search-sticker-option{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid #34445e;border-radius:12px;background:#121d30;color:#e2e8f0;text-align:left}
+.search-sticker-option img{width:54px;height:54px;flex:0 0 54px;object-fit:contain;border-radius:8px;background:#0b1424}
+.search-sticker-option span{display:grid;gap:3px;min-width:0}
+.search-sticker-option strong{font-size:13px;overflow-wrap:anywhere}
+.search-sticker-option small{font-size:11px;color:#94a3b8}
+.search-sticker-selected{display:flex;flex-wrap:wrap;gap:7px}
+.search-sticker-chip{border:1px solid #22c5dd;border-radius:999px;background:#123344;color:#a5f3fc;padding:7px 10px;font-size:12px;font-weight:700}
+@media(max-width:390px){.search-sticker-results{grid-template-columns:1fr}}
