@@ -466,18 +466,20 @@ async function getCollection(request, env, origin, user) {
   if (q) {
     const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
     result = await env.DB.prepare(
-      "SELECT id, license, item_name, reference, sticker, stickers_json, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? AND (license LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR stickers_json LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
+      "SELECT id, license, item_name, reference, sticker, stickers_json, quote_cache_json, quotes_updated_at, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? AND (license LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR stickers_json LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
     ).bind(user.id, like, like, like, like, like, like).all();
   } else {
     result = await env.DB.prepare(
-      "SELECT id, license, item_name, reference, sticker, stickers_json, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
+      "SELECT id, license, item_name, reference, sticker, stickers_json, quote_cache_json, quotes_updated_at, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
     ).bind(user.id).all();
   }
   const items = (result.results || []).map(row => {
     let stickers = [];
     try { stickers = normalizeCollectionStickers(JSON.parse(row.stickers_json || "[]"), row.sticker || ""); }
     catch { stickers = normalizeCollectionStickers([], row.sticker || ""); }
-    return { ...row, stickers };
+    let quoteCache = null;
+    try { quoteCache = JSON.parse(row.quote_cache_json || "{}"); } catch {}
+    return { ...row, stickers, quote_cache: quoteCache, quotes_updated_at: row.quotes_updated_at || null };
   });
   return json({ items }, 200, origin);
 }
@@ -517,7 +519,7 @@ async function updateCollectionItem(request, env, origin, user, id) {
   const identityKey = collectionIdentityKey(license, itemName, reference, sticker);
   try {
     await env.DB.prepare(
-      "UPDATE collection_items SET license = ?, item_name = ?, reference = ?, sticker = ?, stickers_json = ?, identity_key = ?, updated_at = ? WHERE id = ? AND user_id = ?"
+      "UPDATE collection_items SET license = ?, item_name = ?, reference = ?, sticker = ?, stickers_json = ?, identity_key = ?, quote_cache_json = '{}', quotes_updated_at = NULL, updated_at = ? WHERE id = ? AND user_id = ?"
     ).bind(license, itemName, reference, sticker, JSON.stringify(stickers), identityKey, Math.floor(Date.now() / 1000), id, user.id).run();
   } catch (error) {
     if (/unique|constraint/i.test(String(error?.message || error))) {
@@ -526,6 +528,24 @@ async function updateCollectionItem(request, env, origin, user, id) {
     throw error;
   }
   return json({ success: true }, 200, origin);
+}
+async function saveCollectionQuotes(request, env, origin, user, id) {
+  const row = await env.DB.prepare("SELECT id FROM collection_items WHERE id = ? AND user_id = ? LIMIT 1").bind(id, user.id).first();
+  if (!row) return errorResponse("Pop introuvable dans ta collection.", 404, origin);
+  let body;
+  try { body = await request.json(); } catch { return errorResponse("Données de cotes invalides.", 400, origin); }
+  const average = Number(body.average);
+  if (!Number.isFinite(average) || average < 0 || average > 10000000) return errorResponse("Valeur moyenne invalide.", 400, origin);
+  const quotes = Array.isArray(body.quotes) ? body.quotes.slice(0, 4).map(q => ({
+    label: String(q?.label || "Plateforme").slice(0, 40),
+    value: Number(q?.value),
+    count: Math.max(0, Math.min(100000, Math.floor(Number(q?.count) || 0)))
+  })).filter(q => Number.isFinite(q.value) && q.value >= 0 && q.value <= 10000000) : [];
+  const updatedAt = Math.floor(Date.now() / 1000);
+  const cache = { average, quotes, updated_at: updatedAt };
+  await env.DB.prepare("UPDATE collection_items SET quote_cache_json = ?, quotes_updated_at = ? WHERE id = ? AND user_id = ?")
+    .bind(JSON.stringify(cache), updatedAt, id, user.id).run();
+  return json({ success: true, quote_cache: cache }, 200, origin);
 }
 async function deleteCollectionItem(env, origin, user, id) {
   const row = await env.DB.prepare(
@@ -643,6 +663,8 @@ export default {
         const user = await authenticate(request, env);
         if (!user) return errorResponse("Session expirée. Reconnecte-toi à CotePop.", 401, origin);
         if (url.pathname === "/collection" && request.method === "GET") return getCollection(request, env, origin, user);
+        const quoteMatch = url.pathname.match(/^\/collection\/([^/]+)\/quotes$/);
+        if (quoteMatch && request.method === "POST") return saveCollectionQuotes(request, env, origin, user, decodeURIComponent(quoteMatch[1]));
         const match = url.pathname.match(/^\/collection\/([^/]+)(?:\/image)?$/);
         if (!match) return errorResponse("Not found", 404, origin);
         const id = decodeURIComponent(match[1]);
