@@ -1289,12 +1289,17 @@ async function loadCollection(options = {}) {
           renderCollectionQuoteCache(cache, task.output);
           try { await saveCollectionQuoteCache(task.item, cache); }
           catch (saveError) { collectionStatus.textContent = "Cote calculee mais sauvegarde impossible : " + saveError.message; }
+        } else if (task.item.quote_cache && Number.isFinite(Number(task.item.quote_cache.average))) {
+          renderCollectionQuoteCache(task.item.quote_cache, task.output);
         } else {
-          task.item.quote_cache = null;
           task.output.textContent = "Cote moyenne indisponible";
         }
       } catch (error) {
-        task.output.textContent = "Cote moyenne indisponible";
+        if (task.item.quote_cache && Number.isFinite(Number(task.item.quote_cache.average))) {
+          renderCollectionQuoteCache(task.item.quote_cache, task.output);
+        } else {
+          task.output.textContent = "Cote moyenne indisponible";
+        }
       }
       completed++;
       updateTotals();
