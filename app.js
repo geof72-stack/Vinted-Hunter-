@@ -138,11 +138,15 @@ function priceLabel(item) {
   if (min > 0) return `≥ ${euro(min)} €`;
   return `≤ ${euro(max)} €`;
 }
+function itemSearchTerms(item) {
+  const stickerTerms = (Array.isArray(item.stickers) ? item.stickers : []).map(sticker => sticker.keyword || sticker.display_name || "").filter(Boolean);
+  return normalizeSearchTerms([item.keywords || "", ...stickerTerms].join(" "));
+}
 function marketplaceKeywords(item) {
   // Sur eBay et Leboncoin, les marques sont ajoutées aux mots-clés
   // car ces plateformes n'utilisent pas les identifiants de marque Vinted.
   // Les marques doivent apparaître avant les mots-clés sur eBay et Leboncoin.
-  const terms = [...(item.brands || []).map(brand => removeParentheticalInfo(brand.name || "")), removeParentheticalInfo(item.keywords || "")]
+  const terms = [...(item.brands || []).map(brand => removeParentheticalInfo(brand.name || "")), removeParentheticalInfo(itemSearchTerms(item))]
     .map(normalizeQueryTerms).filter(Boolean);
   const unique = [];
   for (const term of terms) {
@@ -190,7 +194,7 @@ function vintedUrl(item) {
   // Les deux marques Funko et Funko Pop sont toujours appliquées à Vinted,
   // sans afficher de cases à cocher dans le formulaire.
   const defaultBrandIds = VERIFIED_BRANDS.map(brand => brand.id);
-  return vintedQueryUrl(removeParentheticalInfo(item.keywords), Number(item.minPrice), Number(item.maxPrice), defaultBrandIds);
+  return vintedQueryUrl(removeParentheticalInfo(itemSearchTerms(item)), Number(item.minPrice), Number(item.maxPrice), defaultBrandIds);
 }
 function render() {
   const active = searches.filter(item => item.enabled);
@@ -207,7 +211,7 @@ function render() {
       <div class="card-top"><div class="card-main"><p class="card-title">${escapeHtml(item.keywords)}</p><span class="status ${item.enabled ? '' : 'off'}">${item.enabled ? '● ACTIVE' : '● EN PAUSE'}</span></div><div class="price">${priceLabel(item)}</div></div>
       ${(item.excluded || []).length ? `<div class="chips">${item.excluded.map(word => `<span class="chip">− ${escapeHtml(word)}</span>`).join('')}</div>` : '<p class="muted no-exclusions">Aucun mot exclu</p>'}
       <div class="card-actions platform-actions">
-        ${buildThreeVintedQueries(item.keywords).map((query, index) => `<a class="open-link vinted-link ${item.enabled ? "" : "disabled-link"}" href="${vintedQueryUrl(query, Number(item.minPrice), Number(item.maxPrice), VERIFIED_BRANDS.map(brand => brand.id))}" target="_blank" rel="noopener">Vinted ${index + 1} ↗</a>`).join("")}
+        ${buildThreeVintedQueries(itemSearchTerms(item)).map((query, index) => `<a class="open-link vinted-link ${item.enabled ? "" : "disabled-link"}" href="${vintedQueryUrl(query, Number(item.minPrice), Number(item.maxPrice), VERIFIED_BRANDS.map(brand => brand.id))}" target="_blank" rel="noopener">Vinted ${index + 1} ↗</a>`).join("")}
         <a class="open-link ebay-link ${item.enabled ? '' : 'disabled-link'}" href="${ebayUrl(item)}" target="_blank" rel="noopener">eBay ↗</a>
         <a class="open-link leboncoin-link ${item.enabled ? '' : 'disabled-link'}" href="${leboncoinUrl(item)}" target="_blank" rel="noopener">Leboncoin ↗</a>
         <button class="open-link whatnot-link" type="button" data-whatnot="${escapeHtml(item.id)}" ${item.enabled ? "" : "disabled"}>Whatnot ↗</button>
@@ -278,7 +282,7 @@ async function searchWhatnot(id, button) {
   if (!item || !panel) return;
 
   // Whatnot : uniquement les mots-clés saisis, sans marque ajoutée ni catégorie.
-  const query = normalizeQueryTerms(removeParentheticalInfo(item.keywords));
+  const query = normalizeQueryTerms(removeParentheticalInfo(itemSearchTerms(item)));
   if (!query) return;
 
   panel.hidden = false;
@@ -355,6 +359,8 @@ function edit(id) {
   document.getElementById("formTitle").textContent = "Modifier la recherche";
   document.getElementById("searchId").value = item.id;
   document.getElementById("keywords").value = item.keywords;
+  selectedSearchStickers = Array.isArray(item.stickers) ? item.stickers.map(sticker => ({ id: String(sticker.id || ""), keyword: String(sticker.keyword || ""), display_name: String(sticker.display_name || sticker.keyword || "") })) : [];
+  renderSearchStickerSelected();
   selectedBrands = (item.brands || []).map(normalizeBrand).filter(Boolean);
   renderBrandSelection();
   document.getElementById("minPrice").value = item.minPrice || 0;
@@ -363,9 +369,11 @@ function edit(id) {
   document.getElementById("enabled").checked = item.enabled;
   document.getElementById("deleteBtn").hidden = false;
   editor.showModal();
+  loadSearchStickerCatalog();
 }
 document.getElementById("addBtn").addEventListener("click", () => {
-  form.reset(); selectedBrands = []; renderBrandSelection();
+  form.reset(); selectedBrands = []; selectedSearchStickers = []; renderBrandSelection();
+  renderSearchStickerSelected();
   document.getElementById("formTitle").textContent = "Nouvelle recherche";
   document.getElementById("searchId").value = "";
   document.getElementById("minPrice").value = "0";
@@ -373,6 +381,7 @@ document.getElementById("addBtn").addEventListener("click", () => {
   document.getElementById("enabled").checked = true;
   document.getElementById("deleteBtn").hidden = true;
   editor.showModal();
+  loadSearchStickerCatalog();
 });
 document.querySelectorAll("#brandOptions input[type=checkbox]").forEach(box => box.addEventListener("change", () => {
   const brand = { name: box.dataset.brandName, id: box.value };
@@ -391,7 +400,8 @@ form.addEventListener("submit", event => {
   if (maxPrice > 0 && minPrice > maxPrice) { alert("Le prix minimum ne peut pas dépasser le prix maximum."); return; }
   const item = {
     id: id || crypto.randomUUID(), keywords: normalizeSearchTerms(document.getElementById("keywords").value),
-    brands: selectedBrands.filter(b => b.id !== "191646" && b.name.toLocaleLowerCase("fr") !== "pokémon" && b.name.toLocaleLowerCase("fr") !== "pokemon").map(b => ({name:b.name, id:b.id})), minPrice, maxPrice,
+    brands: selectedBrands.filter(b => b.id !== "191646" && b.name.toLocaleLowerCase("fr") !== "pokémon" && b.name.toLocaleLowerCase("fr") !== "pokemon").map(b => ({name:b.name, id:b.id})),
+    stickers: selectedSearchStickers.map(sticker => ({ id: sticker.id, keyword: sticker.keyword, display_name: sticker.display_name })), minPrice, maxPrice,
     excluded: document.getElementById("excluded").value.split(",").map(word => word.trim()).filter(Boolean),
     enabled: document.getElementById("enabled").checked
   };
@@ -451,6 +461,71 @@ async function loadStickerImage(sticker) {
   stickerImageUrls.push(url);
   return url;
 }
+
+let searchStickerCatalog = [];
+let selectedSearchStickers = [];
+const searchStickerImageUrls = new Map();
+let searchStickerCatalogLoaded = false;
+let searchStickerLoadPromise = null;
+function renderSearchStickerSelected() {
+  const container = document.getElementById("searchStickerSelected");
+  if (!container) return;
+  container.innerHTML = "";
+  if (!selectedSearchStickers.length) { container.innerHTML = '<span class="field-help">Aucun sticker sélectionné.</span>'; return; }
+  selectedSearchStickers.forEach(sticker => {
+    const chip = document.createElement("button");
+    chip.type = "button"; chip.className = "search-sticker-chip";
+    chip.textContent = sticker.display_name + " ×";
+    chip.addEventListener("click", () => { selectedSearchStickers = selectedSearchStickers.filter(x => x.id !== sticker.id); renderSearchStickerSelected(); renderSearchStickerResults(); });
+    container.appendChild(chip);
+  });
+}
+async function loadSearchStickerCatalog() {
+  if (searchStickerCatalogLoaded) return;
+  if (searchStickerLoadPromise) return searchStickerLoadPromise;
+  const status = document.getElementById("searchStickerStatus");
+  status.textContent = "Chargement de la bibliothèque…";
+  searchStickerLoadPromise = (async () => {
+    try {
+      const data = await stickerRequest("/stickers");
+      searchStickerCatalog = Array.isArray(data.stickers) ? data.stickers : [];
+      searchStickerCatalogLoaded = true;
+      status.textContent = searchStickerCatalog.length ? searchStickerCatalog.length + " sticker(s) disponibles." : "Aucun sticker dans la bibliothèque.";
+      await renderSearchStickerResults();
+    } catch (error) { status.textContent = "Impossible de charger les stickers : " + error.message; }
+    finally { searchStickerLoadPromise = null; }
+  })();
+  return searchStickerLoadPromise;
+}
+async function getSearchStickerImage(sticker) {
+  if (searchStickerImageUrls.has(sticker.id)) return searchStickerImageUrls.get(sticker.id);
+  const response = await fetch(VISION_WORKER_URL + "/stickers/" + encodeURIComponent(sticker.id) + "/image", { headers: stickerHeaders() });
+  if (!response.ok) throw new Error("Image indisponible");
+  const objectUrl = URL.createObjectURL(await response.blob());
+  searchStickerImageUrls.set(sticker.id, objectUrl);
+  return objectUrl;
+}
+async function renderSearchStickerResults() {
+  const container = document.getElementById("searchStickerResults");
+  if (!container) return;
+  const query = String(document.getElementById("searchStickerQuery").value || "").trim().toLocaleLowerCase("fr");
+  const matches = searchStickerCatalog.filter(sticker => !selectedSearchStickers.some(x => x.id === String(sticker.id)) &&
+    (!query || String(sticker.keyword || "").toLocaleLowerCase("fr").includes(query) || String(sticker.display_name || "").toLocaleLowerCase("fr").includes(query)));
+  container.innerHTML = "";
+  if (!matches.length) { container.innerHTML = '<span class="field-help">Aucun sticker correspondant.</span>'; return; }
+  for (const sticker of matches) {
+    const card = document.createElement("button"); card.type = "button"; card.className = "search-sticker-option";
+    const image = document.createElement("img"); image.alt = "Image " + (sticker.display_name || sticker.keyword); image.loading = "lazy";
+    const label = document.createElement("span");
+    label.innerHTML = "<strong>" + escapeHtml(sticker.display_name || sticker.keyword) + "</strong><small>" + escapeHtml(sticker.keyword || "") + "</small>";
+    card.append(image, label);
+    card.addEventListener("click", () => { selectedSearchStickers.push({id:String(sticker.id),keyword:String(sticker.keyword||""),display_name:String(sticker.display_name||sticker.keyword||"")}); renderSearchStickerSelected(); renderSearchStickerResults(); });
+    container.appendChild(card);
+    try { image.src = await getSearchStickerImage(sticker); } catch (_) { image.alt = "Image indisponible"; }
+  }
+}
+document.getElementById("searchStickerQuery").addEventListener("input", renderSearchStickerResults);
+
 async function renderStickerLibrary() {
   stickerStatus.textContent = "Chargement de la bibliothèque…";
   stickerList.innerHTML = "";
