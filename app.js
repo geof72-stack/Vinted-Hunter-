@@ -1443,8 +1443,11 @@ async function calculateCollectionQuotes(item, output) {
   // Les autres plateformes conservent leur recherche habituelle.
   const baseQuery = [item.item_name, item.reference, item.sticker].filter(Boolean).join(" ").trim();
   if (!baseQuery) { output.textContent = "Aucun mot-clé fiable pour rechercher cette Pop."; return; }
-  const vintedQuery = vintedSearchTerms(baseQuery);
-  const marketplaceQuery = normalizeQueryTerms(vintedSearchTerms(["Pop", baseQuery].join(" ")));
+  // Même nettoyage des parenthèses que dans l’onglet Cotes :
+  // les précisions entre parenthèses ne doivent pas bloquer les annonces Whatnot.
+  const cleanBaseQuery = removeParentheticalInfo(baseQuery);
+  const vintedQuery = vintedSearchTerms(cleanBaseQuery);
+  const marketplaceQuery = normalizeQueryTerms(vintedSearchTerms(["Pop", cleanBaseQuery].join(" ")));
   output.textContent = "Calcul des cotes…";
   const ebayUrl = new URL("/multi-search", EBAY_WORKER_URL);
   ebayUrl.searchParams.set("q", marketplaceQuery);
