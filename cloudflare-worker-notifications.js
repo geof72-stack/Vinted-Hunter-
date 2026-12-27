@@ -42,7 +42,7 @@ function matches(title, query) {
 }
 function matchesEbay(title, query) {
   const ignored = new Set(["funko", "pop"]);
-  const required = words(query).filter(word => !ignored.has(word) && !/^\\d+$/.test(word));
+  const required = words(query).filter(word => !ignored.has(word) && !/^\d+$/.test(word));
   const available = new Set(words(title));
   return required.every(word => available.has(word));
 }
@@ -53,7 +53,7 @@ function hasCustomExcluded(item, listing) {
 }
 function vintedQuery(item) {
   return [item.keywords || "", ...(item.stickers || []).map(s => s.keyword || s.display_name || "").filter(Boolean)]
-    .join(" ").replace(/\\s+/g," ").trim();
+    .join(" ").replace(/\s+/g," ").trim();
 }
 const EXCLUDED = new Set(["signe","signee","signed","signature","damage","damaged","abimee","abime","autographed","autograph"]);
 function isExcluded(item) {
