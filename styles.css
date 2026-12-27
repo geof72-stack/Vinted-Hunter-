@@ -245,3 +245,13 @@
 #collectionEditDialog .spacer{flex:1}
 .search-sticker-option:disabled{opacity:.55}
 @media(max-width:420px){#quoteStickerResults,#collectionStickerResults{grid-template-columns:1fr}.quote-sticker-filter{margin-top:12px}}
+
+
+/* Ma Collection : licences repliables */
+.collection-license-toggle{display:inline-flex;align-items:center;gap:8px;min-width:0;padding:0;border:0;background:transparent;color:#67e8f9;font:inherit;font-weight:800;text-align:left;cursor:pointer}
+.collection-license-toggle>span:last-child{overflow-wrap:anywhere}
+.collection-license-chevron{display:inline-block;width:16px;flex:0 0 16px;color:#aab8ca;font-size:17px;transition:transform .15s ease}
+.collection-license-toggle[aria-expanded="true"] .collection-license-chevron{transform:rotate(90deg)}
+.collection-cards[hidden]{display:none}
+.collection-category-heading{cursor:default}
+.collection-license-total{flex:0 0 auto}
