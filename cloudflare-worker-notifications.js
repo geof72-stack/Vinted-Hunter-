@@ -73,10 +73,13 @@ async function hash(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2,"0")).join("");
 }
-function queryFor(item) {
-  const brandNames = (item.brands || []).map(b => typeof b === "string" ? b : b?.name || "").filter(Boolean);
-  return [...brandNames, item.keywords || "", ...(item.stickers || []).map(s => s.keyword || s.display_name || "").filter(Boolean)]
-    .join(" ").replace(/\s+/g," ").trim();
+function queryFor(item, provider) {
+  const base = vintedQuery(item);
+  if (provider === "ebay" || provider === "leboncoin") {
+    const brandNames = (item.brands || []).map(b => typeof b === "string" ? b : b?.name || "").filter(Boolean);
+    return [...brandNames, base].filter(Boolean).join(" ").replace(/\s+/g," ").trim();
+  }
+  return base;
 }
 function inPriceRange(item, listing) {
   const p = Number(listing.price);
@@ -149,7 +152,7 @@ async function searchLeboncoin(q, item, env) {
   const url = new URL((env.MARKET_WORKER_URL || "https://cotepop-leboncoin.geoffray72-belliot.workers.dev") + "/search");
   url.searchParams.set("q", q);
   const body = await getJson(url, { headers: { Accept: "application/json" } });
-  return (body.ads || []).filter(x => matches(x.title,q) && !isExcluded(x) && inPriceRange(item,x))
+  return (body.ads || []).filter(x => matches(x.title,q) && !isExcluded(x) && !hasCustomExcluded(item,x) && inPriceRange(item,x))
     .map(x => ({ id:String(x.id || x.url), title:x.title, price:Number(x.price), currency:"EUR", url:x.url, image:"", platform:"Leboncoin", market:"FR" }))
     .filter(x => x.id);
 }
