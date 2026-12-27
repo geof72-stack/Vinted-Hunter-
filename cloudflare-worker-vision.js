@@ -18,7 +18,7 @@ N'invente jamais un numéro, un nom ou un sticker illisible. Si une information 
 Identifie le personnage et le numéro Pop. Reconnais les stickers et conventions, puis retourne leur forme courte lorsqu'elle est certaine : NYCC, SDCC, ECCC, C2E2, CCXP, MANILA, AFRICA, CONVENTION, CHASE, GITD, METALLIC, FLOCKED, DIAMOND.
 Le champ search_query sert exclusivement à rechercher des annonces de prix. Il doit contenir uniquement le nom du personnage, le numéro Funko et le sticker abrégé s'il est visible. N'ajoute jamais le nom de la licence, ni les mots Funko, Funko Pop, Pop, figurine, vinyl, ni des termes génériques.
 N'ajoute aucun mot qui n'est pas utile à l'identification de cette édition précise.
-Retourne aussi le champ license : nom exact de la licence ou franchise (ex. One Piece, Naruto, Marvel), jamais Funko. Le champ brand désigne le fabricant si identifiable. Réponds uniquement par un JSON valide avec les champs item_name, license, brand, model, reference, sticker, search_query, confidence et notes.
+Retourne aussi le champ license : nom exact de la licence ou franchise (ex. One Piece, Naruto, Marvel), jamais Funko. Le champ brand désigne le fabricant si identifiable. Retourne stickers comme tableau de 0 à 3 stickers courts distincts, dans l’ordre visible. Conserve sticker comme premier sticker pour compatibilité. Ne déduis jamais un sticker non visible. Réponds uniquement par un JSON valide avec les champs item_name, license, brand, model, reference, sticker, stickers, search_query, confidence et notes.
 confidence est un nombre entre 0 et 1.
 `.trim();
 
@@ -275,7 +275,8 @@ async function identify(request, env, origin, user) {
   }
   const itemName = String(result.item_name || "").trim().slice(0, 140);
   const reference = String(result.reference || "").trim().slice(0, 80);
-  const sticker = normalizeSticker(result.sticker || "");
+  const stickers = normalizeCollectionStickers(result.stickers, result.sticker || "");
+  const sticker = stickers.map(item => item.keyword).join(" ");
   const searchQuery = String(result.search_query || "").trim().slice(0, 140);
   if (!searchQuery) return errorResponse("L'objet n'a pas pu être identifié avec assez de précision.", 422, origin);
   const confidence = Math.max(0, Math.min(1, Number(result.confidence) || 0));
@@ -362,6 +363,20 @@ async function clearHistory(env, origin, user) {
   return json({ success: true, deleted: (rows.results || []).length }, 200, origin);
 }
 
+function normalizeCollectionStickers(values, legacySticker = "") {
+  const source = Array.isArray(values) ? values : (legacySticker ? [legacySticker] : []);
+  const seen = new Set(), result = [];
+  for (const value of source) {
+    const item = typeof value === "string" ? { keyword: value } : (value && typeof value === "object" ? value : null);
+    if (!item) continue;
+    const keyword = normalizeSticker(item.keyword || item.display_name || item.name || "");
+    if (!keyword || seen.has(keyword.toUpperCase())) continue;
+    seen.add(keyword.toUpperCase());
+    result.push({ id: String(item.id || "").slice(0, 80), keyword, display_name: String(item.display_name || item.keyword || keyword).slice(0, 80) });
+    if (result.length === 3) break;
+  }
+  return result;
+}
 function collectionIdentityKey(license, itemName, reference, sticker) {
   const normalize = value => String(value || "")
     .normalize("NFD")
@@ -416,9 +431,9 @@ async function addCollectionItem(request, env, origin, user) {
     });
     try {
       await env.DB.prepare(
-        "INSERT INTO collection_items (id, user_id, license, item_name, reference, sticker, search_query, confidence, notes, identity_key, image_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "INSERT INTO collection_items (id, user_id, license, item_name, reference, sticker, stickers_json, search_query, confidence, notes, identity_key, image_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
       ).bind(
-        id, user.id, license, itemName, reference, sticker, searchQuery,
+        id, user.id, license, itemName, reference, sticker, JSON.stringify(stickers), searchQuery,
         Math.max(0, Math.min(1, Number(result.confidence) || 0)),
         String(result.notes || "").slice(0, 500), identityKey, imageKey, createdAt, createdAt
       ).run();
@@ -436,7 +451,7 @@ async function addCollectionItem(request, env, origin, user) {
   }
   return json({
     success: true, item: {
-      id, license, item_name: itemName, reference, sticker, search_query: searchQuery,
+      id, license, item_name: itemName, reference, sticker, stickers, search_query: searchQuery,
       confidence: Math.max(0, Math.min(1, Number(result.confidence) || 0)),
       notes: String(result.notes || "").slice(0, 500), created_at: createdAt
     }
@@ -449,14 +464,20 @@ async function getCollection(request, env, origin, user) {
   if (q) {
     const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
     result = await env.DB.prepare(
-      "SELECT id, license, item_name, reference, sticker, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? AND (license LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
+      "SELECT id, license, item_name, reference, sticker, stickers_json, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? AND (license LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
     ).bind(user.id, like, like, like, like, like).all();
   } else {
     result = await env.DB.prepare(
       "SELECT id, license, item_name, reference, sticker, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
     ).bind(user.id).all();
   }
-  return json({ items: result.results || [] }, 200, origin);
+  const items = (result.results || []).map(row => {
+    let stickers = [];
+    try { stickers = normalizeCollectionStickers(JSON.parse(row.stickers_json || "[]"), row.sticker || ""); }
+    catch { stickers = normalizeCollectionStickers([], row.sticker || ""); }
+    return { ...row, stickers };
+  });
+  return json({ items }, 200, origin);
 }
 async function getCollectionImage(env, origin, user, id) {
   const row = await env.DB.prepare(
@@ -474,7 +495,7 @@ async function getCollectionImage(env, origin, user, id) {
 }
 async function updateCollectionItem(request, env, origin, user, id) {
   const row = await env.DB.prepare(
-    "SELECT id, license, item_name, reference, sticker FROM collection_items WHERE id = ? AND user_id = ? LIMIT 1"
+    "SELECT id, license, item_name, reference, sticker, stickers_json FROM collection_items WHERE id = ? AND user_id = ? LIMIT 1"
   ).bind(id, user.id).first();
   if (!row) return errorResponse("Pop introuvable dans ta collection.", 404, origin);
   let body;
@@ -483,13 +504,16 @@ async function updateCollectionItem(request, env, origin, user, id) {
   const license = String(body.license ?? row.license).trim().slice(0, 100);
   const itemName = String(body.item_name ?? row.item_name).trim().slice(0, 140);
   const reference = String(body.reference ?? row.reference ?? "").trim().slice(0, 80);
-  const sticker = normalizeSticker(body.sticker ?? row.sticker ?? "");
+  let existingStickers = [];
+  try { existingStickers = JSON.parse(row.stickers_json || "[]"); } catch {}
+  const stickers = normalizeCollectionStickers(body.stickers ?? existingStickers, body.sticker ?? row.sticker ?? "");
+  const sticker = stickers.map(item => item.keyword).join(" ");
   if (!license || !itemName) return errorResponse("La licence et le nom sont obligatoires.", 400, origin);
   const identityKey = collectionIdentityKey(license, itemName, reference, sticker);
   try {
     await env.DB.prepare(
-      "UPDATE collection_items SET license = ?, item_name = ?, reference = ?, sticker = ?, identity_key = ?, updated_at = ? WHERE id = ? AND user_id = ?"
-    ).bind(license, itemName, reference, sticker, identityKey, Math.floor(Date.now() / 1000), id, user.id).run();
+      "UPDATE collection_items SET license = ?, item_name = ?, reference = ?, sticker = ?, stickers_json = ?, identity_key = ?, updated_at = ? WHERE id = ? AND user_id = ?"
+    ).bind(license, itemName, reference, sticker, JSON.stringify(stickers), identityKey, Math.floor(Date.now() / 1000), id, user.id).run();
   } catch (error) {
     if (/unique|constraint/i.test(String(error?.message || error))) {
       return errorResponse("Une Pop identique existe déjà dans ta collection. Modification refusée.", 409, origin);
