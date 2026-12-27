@@ -1102,7 +1102,28 @@ collectionAddButton.addEventListener("click", async () => {
     collectionAddButton.textContent = "Identifier et ajouter à ma collection";
   }
 });
-async function loadCollection() {
+function renderCollectionQuoteCache(cache, output) {
+  const average = Number(cache?.average);
+  const quotes = Array.isArray(cache?.quotes) ? cache.quotes : [];
+  output.innerHTML = '<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne sauvegardee</span><strong>' +
+    (Number.isFinite(average) ? formatEbayPrice(average, "EUR") : "Indisponible") +
+    '</strong></div>' +
+    (quotes.length ? '<div class="collection-quote-breakdown">' + quotes.map(q =>
+      '<div><span>' + escapeHtml(q.label || "Plateforme") + '</span><strong>' +
+      formatEbayPrice(Number(q.value), "EUR") + '</strong></div>'
+    ).join("") + '</div>' : '') +
+    (cache?.updated_at ? '<small class="field-help">Mis a jour le ' + new Date(Number(cache.updated_at) * 1000).toLocaleString("fr-FR") + '</small>' : '') +
+    '</div>';
+}
+async function saveCollectionQuoteCache(item, cache) {
+  await collectionRequest("/collection/" + encodeURIComponent(item.id) + "/quotes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(cache)
+  });
+}
+async function loadCollection(options = {}) {
+  const forceRefresh = Boolean(options.forceRefresh);
   collectionStatus.textContent = "Chargement de ta collection…";
   collectionList.innerHTML = "";
   revokeCollectionImages();
@@ -1111,22 +1132,29 @@ async function loadCollection() {
     const data = await collectionRequest("/collection" + (query ? "?q=" + encodeURIComponent(query) : ""));
     const items = Array.isArray(data.items) ? data.items : [];
     const quoteTasks = [];
-    const licenseTotals = new Map();
-    const licensePricedCounts = new Map();
     const licenseTotalElements = new Map();
-    let collectionTotal = 0;
-    let collectionPricedCount = 0;
     collectionCount.textContent = String(items.length);
-    collectionStatus.textContent = items.length ? items.length + " Pop(s) affichée(s), classées par licence." : "Ta collection est vide pour le moment.";
+    collectionStatus.textContent = items.length ? items.length + " Pop(s) affichee(s), classees par licence." : "Ta collection est vide pour le moment.";
     if (!items.length) {
-      collectionList.innerHTML = '<div class="empty">Ajoute ta première Pop en la photographiant ci-dessus.</div>';
+      collectionList.innerHTML = '<div class="empty">Ajoute ta premiere Pop en la photographiant ci-dessus.</div>';
       return;
     }
     const totalBanner = document.createElement("div");
     totalBanner.className = "collection-grand-total";
-    totalBanner.innerHTML = '<span>Valeur totale de la collection</span><strong>Calcul en cours…</strong>';
+    const totalLabel = document.createElement("span");
+    totalLabel.textContent = "Valeur totale de la collection";
+    const totalValueElement = document.createElement("strong");
+    totalValueElement.textContent = "Calcul en cours…";
+    const refreshButton = document.createElement("button");
+    refreshButton.type = "button";
+    refreshButton.className = "collection-refresh-quotes";
+    refreshButton.textContent = "↻ Rafraîchir les cotes";
+    refreshButton.addEventListener("click", async () => {
+      collectionSearchInput.value = "";
+      await loadCollection({ forceRefresh: true });
+    });
+    totalBanner.append(totalLabel, totalValueElement, refreshButton);
     collectionList.append(totalBanner);
-    const totalValueElement = totalBanner.querySelector("strong");
     const groups = new Map();
     items.forEach(item => {
       const license = item.license || "Licence à identifier";
@@ -1148,10 +1176,8 @@ async function loadCollection() {
       headingName.append(headingLabel);
       const headingTotal = document.createElement("strong");
       headingTotal.className = "collection-license-total";
-      headingTotal.textContent = "Calcul…";
+      headingTotal.textContent = "—";
       heading.append(headingName, headingTotal);
-      licenseTotals.set(license, 0);
-      licensePricedCounts.set(license, 0);
       licenseTotalElements.set(license, headingTotal);
       const cards = document.createElement("div");
       cards.className = "collection-cards";
@@ -1183,8 +1209,12 @@ async function loadCollection() {
         const quoteOutput = document.createElement("div");
         quoteOutput.className = "collection-quote-output";
         quoteOutput.setAttribute("aria-live", "polite");
-        quoteOutput.textContent = "Calcul des cotes…";
-        quoteTasks.push({ item, output: quoteOutput, license });
+        const cache = item.quote_cache && typeof item.quote_cache === "object" ? item.quote_cache : null;
+        if (cache && Number.isFinite(Number(cache.average))) renderCollectionQuoteCache(cache, quoteOutput);
+        else quoteOutput.textContent = "Cote non encore calculee";
+        if (forceRefresh || !cache || !Number.isFinite(Number(cache.average))) {
+          quoteTasks.push({ item, output: quoteOutput, license: item.license || "Licence à identifier" });
+        }
         const edit = document.createElement("button");
         edit.type = "button";
         edit.className = "secondary";
@@ -1227,27 +1257,54 @@ async function loadCollection() {
       section.append(heading, cards);
       collectionList.append(section);
     }
-    // Calcul automatique, Pop après Pop, pour éviter de lancer toutes les requêtes simultanément.
+    const updateTotals = () => {
+      const totals = new Map(), counts = new Map();
+      let grandTotal = 0, grandCount = 0;
+      for (const item of items) {
+        const average = Number(item.quote_cache?.average);
+        if (!item.quote_cache || !Number.isFinite(average)) continue;
+        const license = item.license || "Licence à identifier";
+        totals.set(license, (totals.get(license) || 0) + average);
+        counts.set(license, (counts.get(license) || 0) + 1);
+        grandTotal += average;
+        grandCount++;
+      }
+      for (const [license, element] of licenseTotalElements) {
+        element.textContent = counts.get(license) ? formatEbayPrice(totals.get(license), "EUR") : "Indisponible";
+      }
+      totalValueElement.textContent = grandCount ? formatEbayPrice(grandTotal, "EUR") : "Indisponible";
+    };
+    updateTotals();
+    if (quoteTasks.length) {
+      refreshButton.disabled = true;
+      refreshButton.textContent = forceRefresh ? "Rafraîchissement…" : "Calcul des nouvelles cotes…";
+    }
+    let completed = 0;
     for (const task of quoteTasks) {
       try {
-        const average = await calculateCollectionQuotes(task.item, task.output);
-        if (Number.isFinite(average)) {
-          licenseTotals.set(task.license, licenseTotals.get(task.license) + average);
-          licensePricedCounts.set(task.license, licensePricedCounts.get(task.license) + 1);
-          collectionTotal += average;
-          collectionPricedCount++;
+        const result = await calculateCollectionQuotes(task.item, task.output);
+        if (result && Number.isFinite(Number(result.average))) {
+          const cache = { average: Number(result.average), quotes: result.quotes || [], updated_at: Math.floor(Date.now() / 1000) };
+          task.item.quote_cache = cache;
+          renderCollectionQuoteCache(cache, task.output);
+          try { await saveCollectionQuoteCache(task.item, cache); }
+          catch (saveError) { collectionStatus.textContent = "Cote calculee mais sauvegarde impossible : " + saveError.message; }
+        } else {
+          task.item.quote_cache = null;
+          task.output.textContent = "Cote moyenne indisponible";
         }
-      } catch (error) { task.output.textContent = "Cote moyenne indisponible"; }
-      const licenseTotal = licenseTotals.get(task.license);
-      const licenseElement = licenseTotalElements.get(task.license);
-      if (licenseElement) licenseElement.textContent = licensePricedCounts.get(task.license)
-        ? formatEbayPrice(licenseTotal, "EUR")
-        : "Indisponible";
-      totalValueElement.textContent = collectionPricedCount
-        ? formatEbayPrice(collectionTotal, "EUR")
-        : "Calcul en cours…";
+      } catch (error) {
+        task.output.textContent = "Cote moyenne indisponible";
+      }
+      completed++;
+      updateTotals();
+      collectionStatus.textContent = (forceRefresh ? "Rafraîchissement" : "Calcul des nouvelles Pops") + " : " + completed + "/" + quoteTasks.length + ".";
     }
-    if (!collectionPricedCount) totalValueElement.textContent = "Indisponible";
+    refreshButton.disabled = false;
+    refreshButton.textContent = "↻ Rafraîchir les cotes";
+    collectionStatus.textContent = quoteTasks.length
+      ? "Cotes mises à jour. " + items.length + " Pop(s) affichée(s)."
+      : items.length + " Pop(s) affichée(s). Cotes sauvegardées.";
   } catch (error) {
     collectionStatus.textContent = "Impossible de charger Ma Collection : " + error.message;
   }
@@ -1647,7 +1704,7 @@ async function calculateCollectionQuotes(item, output) {
   output.innerHTML='<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne</span><strong>'+
     (average===null?"Indisponible":formatEbayPrice(average,"EUR"))+'</strong></div>'+
     (stickers.length?'<small class="field-help">Filtre strict : '+escapeHtml(stickerTerms.join(" + "))+'</small>':'')+'</div>';
-  return average;
+  return average===null ? null : { average, quotes };
 }
 
 // Un seul bouton lance simultanément les recherches eBay, Leboncoin et Vinted.
