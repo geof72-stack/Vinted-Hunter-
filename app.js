@@ -72,10 +72,32 @@ async function syncSearchCount() {
     // Le compteur d'administration ne doit jamais bloquer l'application.
   }
 }
+let activeSearchSyncQueue = Promise.resolve();
+function syncActiveSearches() {
+  activeSearchSyncQueue = activeSearchSyncQueue.then(async () => {
+    const token = sessionStorage.getItem("cotepop_session_token");
+    if (!token || !window.COTEPOP_USER_ID) return;
+    const activeSearches = searches.filter(item => item.enabled).slice(0, 3);
+    const response = await fetch("https://cotepop-auth.geoffray72-belliot.workers.dev/searches", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + token
+      },
+      body: JSON.stringify({ searches: activeSearches })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Synchronisation des recherches impossible.");
+  }).catch(error => {
+    console.warn("CotePop active searches sync:", error);
+  });
+  return activeSearchSyncQueue;
+}
 function save() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(searches));
   render();
   syncSearchCount();
+  syncActiveSearches();
 }
 function normalizeSearchTerms(value) {
   // Normalisation de l'espacement uniquement : ne jamais modifier la saisie en cours.
@@ -405,7 +427,15 @@ form.addEventListener("submit", event => {
     excluded: document.getElementById("excluded").value.split(",").map(word => word.trim()).filter(Boolean),
     enabled: document.getElementById("enabled").checked
   };
-  if (id) searches = searches.map(search => search.id === id ? item : search); else searches.unshift(item);
+  const nextSearches = id
+    ? searches.map(search => search.id === id ? item : search)
+    : [item, ...searches];
+  const activeCount = nextSearches.filter(search => search.enabled).length;
+  if (activeCount > 3) {
+    alert("Tu peux avoir 3 recherches actives maximum. Mets une recherche en pause avant d'en activer une autre.");
+    return;
+  }
+  searches = nextSearches;
   save(); editor.close();
 });
 document.getElementById("deleteBtn").addEventListener("click", () => {
@@ -1940,5 +1970,6 @@ clearQuoteSearchButton.addEventListener('click', () => {
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js?v=20261227-v22-network-refresh", { updateViaCache: "none" }).then(registration => registration.update()).catch(() => {});
 render();
 syncSearchCount();
+syncActiveSearches();
 
 });
