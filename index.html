@@ -56,6 +56,13 @@
         </section>
         <label for="quoteQuery">Mots-clés, modèle ou référence</label>
         <input id="quoteQuery" maxlength="140" placeholder="Ex. Zoro 2178">
+        <section class="search-sticker-filter quote-sticker-filter" aria-label="Stickers pour la cote">
+          <label for="quoteStickerQuery">Stickers de cette édition (jusqu'à 3)</label>
+          <input id="quoteStickerQuery" type="search" maxlength="80" placeholder="Rechercher un sticker par nom…">
+          <p class="field-help" id="quoteStickerStatus">Tu peux sélectionner jusqu'à 3 stickers. Les annonces devront correspondre à tous les stickers choisis.</p>
+          <div id="quoteStickerResults" class="search-sticker-results" aria-live="polite"></div>
+          <div id="quoteStickerSelected" class="search-sticker-selected" aria-live="polite"></div>
+        </section>
         <div class="quote-platforms">
           <a id="quoteVinted" class="open-link vinted-link" target="_blank" rel="noopener">Vinted ↗</a>
           <a id="quoteEbay" class="open-link ebay-link" target="_blank" rel="noopener">eBay ↗</a>
@@ -165,6 +172,23 @@
         <button type="button" class="secondary" id="cancelEditorBtn">Annuler</button>
         <button type="submit" class="primary">Enregistrer</button>
       </div>
+    </form>
+  </dialog>
+  <dialog id="collectionEditDialog">
+    <form id="collectionEditForm">
+      <div class="dialog-head"><h2>Modifier la Pop</h2><button type="button" class="icon-btn" id="closeCollectionEdit" aria-label="Fermer">✕</button></div>
+      <input type="hidden" id="collectionEditId">
+      <label for="collectionEditName">Personnage</label><input id="collectionEditName" maxlength="140" required>
+      <label for="collectionEditLicense">Licence</label><input id="collectionEditLicense" maxlength="100" required>
+      <label for="collectionEditReference">Numéro Funko</label><input id="collectionEditReference" maxlength="80">
+      <section class="search-sticker-filter" aria-label="Stickers de la Pop">
+        <label for="collectionStickerQuery">Stickers de cette Pop (jusqu'à 3)</label>
+        <input id="collectionStickerQuery" type="search" maxlength="80" placeholder="Rechercher un sticker par nom…">
+        <p class="field-help" id="collectionStickerStatus">Sélectionne les stickers réellement présents sur la boîte. Les annonces devront tous les mentionner.</p>
+        <div id="collectionStickerResults" class="search-sticker-results" aria-live="polite"></div>
+        <div id="collectionStickerSelected" class="search-sticker-selected" aria-live="polite"></div>
+      </section>
+      <div class="actions"><button type="button" class="secondary" id="cancelCollectionEdit">Annuler</button><span class="spacer"></span><button type="submit" class="primary" id="saveCollectionEdit">Enregistrer</button></div>
     </form>
   </dialog>
   <script src="auth.js?v=20261224-admin-link-fix"></script>
