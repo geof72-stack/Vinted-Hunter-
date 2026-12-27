@@ -26,3 +26,17 @@ WHEN (
 BEGIN
   SELECT RAISE(ABORT, 'MAX_ACTIVE_SEARCHES');
 END;
+
+-- Un abonnement par appareil ; un compte peut en avoir plusieurs.
+CREATE TABLE IF NOT EXISTS cotepop_push_subscriptions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  endpoint TEXT NOT NULL UNIQUE,
+  subscription_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_cotepop_push_subscriptions_user
+  ON cotepop_push_subscriptions(user_id);
