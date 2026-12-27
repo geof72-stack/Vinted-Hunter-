@@ -491,7 +491,8 @@ async function loadSearchStickerCatalog() {
       searchStickerCatalog = Array.isArray(data.stickers) ? data.stickers : [];
       searchStickerCatalogLoaded = true;
       status.textContent = searchStickerCatalog.length ? searchStickerCatalog.length + " sticker(s) disponibles." : "Aucun sticker dans la bibliothèque.";
-      await renderSearchStickerResults();
+      // Ne bloque pas l'ouverture du sélecteur sur le chargement des images de la recherche.
+      void renderSearchStickerResults();
     } catch (error) { status.textContent = "Impossible de charger les stickers : " + error.message; }
     finally { searchStickerLoadPromise = null; }
   })();
@@ -537,10 +538,12 @@ async function renderSharedStickerPicker(queryId, resultsId, selectedId, selecte
   for (const sticker of matches) {
     const button = document.createElement("button"); button.type = "button"; button.className = "search-sticker-option";
     const image = document.createElement("img"); image.alt = ""; image.loading = "lazy";
-    try { image.src = await getSearchStickerImage(sticker); } catch { image.classList.add("history-image-missing"); }
     const label = document.createElement("span"), name = document.createElement("strong"), keyword = document.createElement("small");
     name.textContent = sticker.display_name || sticker.keyword; keyword.textContent = sticker.keyword || "";
     label.append(name, keyword); button.append(image, label);
+    // Affiche immédiatement le nom et la ligne ; l'image se charge en arrière-plan.
+    getSearchStickerImage(sticker).then(src => { image.src = src; })
+      .catch(() => image.classList.add("history-image-missing"));
     button.addEventListener("click", () => {
       if (selected.length >= 3) { status.textContent = "3 stickers maximum."; return; }
       const next = [...selected, { id:String(sticker.id), keyword:String(sticker.keyword || ""), display_name:String(sticker.display_name || sticker.keyword || "") }];
