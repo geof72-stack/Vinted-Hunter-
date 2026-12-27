@@ -233,3 +233,15 @@
 .search-sticker-selected{display:flex;flex-wrap:wrap;gap:7px}
 .search-sticker-chip{border:1px solid #22c5dd;border-radius:999px;background:#123344;color:#a5f3fc;padding:7px 10px;font-size:12px;font-weight:700}
 @media(max-width:390px){.search-sticker-results{grid-template-columns:1fr}}
+
+
+/* Sélecteurs de stickers pour Cotes et Ma Collection */
+.quote-sticker-filter{margin:14px 0}
+#collectionEditDialog{width:min(94vw,560px);max-height:88vh;overflow:auto}
+#collectionEditDialog form{display:grid;gap:10px}
+#collectionEditDialog .dialog-head{display:flex;align-items:center;justify-content:space-between}
+#collectionEditDialog .dialog-head h2{margin:0}
+#collectionEditDialog .actions{display:flex;align-items:center;gap:8px;margin-top:8px}
+#collectionEditDialog .spacer{flex:1}
+.search-sticker-option:disabled{opacity:.55}
+@media(max-width:420px){.search-sticker-results{grid-template-columns:1fr}.quote-sticker-filter{margin-top:12px}}
