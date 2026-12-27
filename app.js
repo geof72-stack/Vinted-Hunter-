@@ -1108,8 +1108,13 @@ collectionAddButton.addEventListener("click", async () => {
 function renderCollectionQuoteCache(cache, output) {
   const average = Number(cache?.average);
   const quotes = Array.isArray(cache?.quotes) ? cache.quotes : [];
-  output.innerHTML = '<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne sauvegardee</span><strong>' +
-    (Number.isFinite(average) ? formatEbayPrice(average, "EUR") : "Indisponible") +
+  const trend = cache?.trend === "up"
+    ? '<span class="collection-quote-trend is-up" role="img" aria-label="Cote en hausse">↑</span>'
+    : cache?.trend === "down"
+      ? '<span class="collection-quote-trend is-down" role="img" aria-label="Cote en baisse">↓</span>'
+      : '';
+  output.innerHTML = '<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne sauvegardee</span><strong class="collection-quote-value">' +
+    (Number.isFinite(average) ? formatEbayPrice(average, "EUR") : "Indisponible") + trend +
     '</strong></div>' +
     (quotes.length ? '<div class="collection-quote-breakdown">' + quotes.map(q =>
       '<div><span>' + escapeHtml(q.label || "Plateforme") + '</span><strong>' +
@@ -1119,7 +1124,7 @@ function renderCollectionQuoteCache(cache, output) {
     '</div>';
 }
 async function saveCollectionQuoteCache(item, cache) {
-  await collectionRequest("/collection/" + encodeURIComponent(item.id) + "/quotes", {
+  return await collectionRequest("/collection/" + encodeURIComponent(item.id) + "/quotes", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(cache)
@@ -1316,10 +1321,23 @@ async function loadCollection(options = {}) {
         const result = await calculateCollectionQuotes(task.item, task.output);
         if (result && Number.isFinite(Number(result.average))) {
           const cache = { average: Number(result.average), quotes: result.quotes || [], updated_at: Math.floor(Date.now() / 1000) };
-          task.item.quote_cache = cache;
-          renderCollectionQuoteCache(cache, task.output);
-          try { await saveCollectionQuoteCache(task.item, cache); }
-          catch (saveError) { collectionStatus.textContent = "Cote calculee mais sauvegarde impossible : " + saveError.message; }
+          try {
+            const saved = await saveCollectionQuoteCache(task.item, cache);
+            task.item.quote_cache = saved.quote_cache || cache;
+          } catch (saveError) {
+            const previousAverage = Number(task.item.quote_cache?.average);
+            if (Number.isFinite(previousAverage)) {
+              task.item.quote_cache = {
+                ...cache,
+                previous_average: previousAverage,
+                trend: cache.average > previousAverage ? "up" : cache.average < previousAverage ? "down" : "same"
+              };
+            } else {
+              task.item.quote_cache = cache;
+            }
+            collectionStatus.textContent = "Cote calculee mais sauvegarde impossible : " + saveError.message;
+          }
+          renderCollectionQuoteCache(task.item.quote_cache, task.output);
         } else if (task.item.quote_cache && Number.isFinite(Number(task.item.quote_cache.average))) {
           renderCollectionQuoteCache(task.item.quote_cache, task.output);
         } else {
