@@ -93,6 +93,13 @@ function removeDefaultExcludedKeywords(value) {
     .join(" ");
 }
 
+// Filtre les annonces retournées par les marketplaces, pas seulement les mots-clés envoyés.
+function hasExcludedListingKeyword(title) {
+  const excluded = new Set(["signe", "signee", "signed", "signature", "damage", "damaged", "abimee", "abime"]);
+  const words = String(title || "").toLocaleLowerCase("fr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]+/gu) || [];
+  return words.some(word => excluded.has(word));
+}
+
 function normalizeQueryTerms(value) {
   // Au lancement de la recherche seulement, « + » devient un séparateur de mots.
   return normalizeSearchTerms(removeDefaultExcludedKeywords(String(value || "").replace(/\+/g, " ")));
@@ -213,7 +220,7 @@ const WHATNOT_API_URL = "https://cotepop-leboncoin.geoffray72-belliot.workers.de
 // inférieurs au marché (moins de 50 % de la médiane) pour éliminer les
 // annonces manifestement sous-évaluées qui passent à travers l'IQR classique.
 function filterWhatnotIqrListings(listings) {
-  const source = Array.isArray(listings) ? listings : [];
+  const source = (Array.isArray(listings) ? listings : []).filter(item => !hasExcludedListingKeyword(item?.title));
   const groups = new Map();
   const withoutPrice = [];
 
@@ -1105,6 +1112,7 @@ function getEbayStats(payload, currency, queryText = quoteQuery.value) {
   const isComicConSearch = /\b(?:NYCC|SDCC)\b/i.test(String(queryText || ""));
   const items = (payload?.items || [])
     .filter(item => !/\blots?\b/i.test(String(item?.title || "")))
+    .filter(item => !hasExcludedListingKeyword(item?.title))
     .filter(item => ebayTitleMatchesAllKeywords(item?.title, queryText))
     .filter(item => !isComicConSearch || !/\bshared\b/i.test(String(item?.title || "")))
     .filter(item => item && item.price != null && (!item.currency || item.currency === currency))
@@ -1137,7 +1145,7 @@ function getLeboncoinStats(payload) {
   const lotTerms = ["lot", "lots", "bundle", "bundles", "bulk", "konvolut", "konvolute", "lote", "lotes", "lotto", "lotti", "partij", "partijen", "conjunto", "conjuntos", "pacote", "pacotes", "zestaw", "zestawy"];
   const lotRegex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${lotTerms.join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu");
   const ads = Array.isArray(payload?.ads) ? payload.ads : [];
-  const usableAds = ads.filter(ad => ad && !lotRegex.test(String(ad.title || "")) && Number.isFinite(Number(ad.price)) && Number(ad.price) > 0);
+  const usableAds = ads.filter(ad => ad && !hasExcludedListingKeyword(ad.title) && !lotRegex.test(String(ad.title || "")) && Number.isFinite(Number(ad.price)) && Number(ad.price) > 0);
   const allPrices = usableAds.map(ad => Number(ad.price)).sort((a, b) => a - b);
   if (!allPrices.length) return { count: 0, rawCount: 0, excludedCount: ads.length, total: Number(payload?.total || 0), prices: [], ads: [] };
   const percentile = (values, p) => {
@@ -1243,7 +1251,7 @@ function getVintedStats(payload) {
   const lotTerms = ["lot", "lots", "bundle", "bundles", "bulk", "konvolut", "konvolute", "lote", "lotes", "lotto", "lotti", "partij", "partijen", "conjunto", "conjuntos", "pacote", "pacotes", "zestaw", "zestawy"];
   const lotRegex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${lotTerms.join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu");
   const items = Array.isArray(payload?.items) ? payload.items : [];
-  const usable = items.filter(item => item && item.currency === "EUR" && !lotRegex.test(String(item.title || "")) && Number.isFinite(Number(item.price)) && Number(item.price) > 0);
+  const usable = items.filter(item => item && item.currency === "EUR" && !hasExcludedListingKeyword(item.title) && !lotRegex.test(String(item.title || "")) && Number.isFinite(Number(item.price)) && Number(item.price) > 0);
   const allPrices = usable.map(item => Number(item.price)).sort((a,b) => a-b);
   if (!allPrices.length) return { count: 0, rawCount: usable.length, excludedCount: items.length, total: Number(payload?.total || 0), prices: [], items: [] };
   const percentile = (values, p) => {
