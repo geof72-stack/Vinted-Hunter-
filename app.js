@@ -1138,8 +1138,14 @@ async function loadCollection() {
       section.className = "collection-category";
       const heading = document.createElement("h3");
       heading.className = "collection-category-heading";
-      const headingName = document.createElement("span");
-      headingName.textContent = license + " · " + groupItems.length;
+      const headingName = document.createElement("button");
+      headingName.type = "button";
+      headingName.className = "collection-license-toggle";
+      headingName.setAttribute("aria-expanded", "false");
+      headingName.innerHTML = '<span class="collection-license-chevron" aria-hidden="true">▸</span>';
+      const headingLabel = document.createElement("span");
+      headingLabel.textContent = license + " · " + groupItems.length;
+      headingName.append(headingLabel);
       const headingTotal = document.createElement("strong");
       headingTotal.className = "collection-license-total";
       headingTotal.textContent = "Calcul…";
@@ -1149,6 +1155,12 @@ async function loadCollection() {
       licenseTotalElements.set(license, headingTotal);
       const cards = document.createElement("div");
       cards.className = "collection-cards";
+      cards.hidden = true;
+      headingName.addEventListener("click", () => {
+        const expanded = headingName.getAttribute("aria-expanded") === "true";
+        headingName.setAttribute("aria-expanded", String(!expanded));
+        cards.hidden = expanded;
+      });
       for (const item of groupItems) {
         const card = document.createElement("article");
         card.className = "collection-item";
