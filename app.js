@@ -1242,7 +1242,35 @@ async function loadCollection(options = {}) {
             await loadCollection();
           } catch (error) { collectionStatus.textContent = "Suppression impossible : " + error.message; }
         });
-        actions.append(edit, remove);
+        const changeLicense = document.createElement("button");
+        changeLicense.type = "button";
+        changeLicense.className = "secondary";
+        changeLicense.textContent = "Modifier la licence";
+        changeLicense.addEventListener("click", () => {
+          const select = document.getElementById("collectionLicenseSelect");
+          const currentLicense = String(item.license || "");
+          const licenses = [...new Set(items.map(entry => String(entry.license || "").trim()).filter(Boolean))]
+            .sort((a, b) => a.localeCompare(b, "fr"));
+          select.innerHTML = "";
+          licenses.forEach(licenseName => {
+            const option = document.createElement("option");
+            option.value = licenseName;
+            option.textContent = licenseName;
+            select.appendChild(option);
+          });
+          const currentOption = [...select.options].find(option => option.value === currentLicense);
+          if (!currentOption && currentLicense) {
+            const option = document.createElement("option");
+            option.value = currentLicense;
+            option.textContent = currentLicense;
+            select.appendChild(option);
+          }
+          select.value = currentLicense || licenses[0] || "";
+          document.getElementById("collectionLicenseEditId").value = item.id;
+          document.getElementById("collectionLicenseCurrent").textContent = "Licence actuelle : " + (currentLicense || "Non renseignée");
+          document.getElementById("collectionLicenseDialog").showModal();
+        });
+        actions.append(edit, changeLicense, remove);
         info.append(title, details, quoteOutput, actions);
         card.append(image, info);
         cards.append(card);
@@ -1317,6 +1345,31 @@ async function loadCollection(options = {}) {
 collectionSearchInput.addEventListener("input", () => {
   clearTimeout(collectionSearchTimer);
   collectionSearchTimer = setTimeout(loadCollection, 300);
+});
+
+const collectionLicenseDialog=document.getElementById("collectionLicenseDialog");
+document.getElementById("closeCollectionLicense").addEventListener("click",()=>collectionLicenseDialog.close());
+document.getElementById("cancelCollectionLicense").addEventListener("click",()=>collectionLicenseDialog.close());
+collectionLicenseDialog.addEventListener("click",event=>{if(event.target===collectionLicenseDialog)collectionLicenseDialog.close();});
+document.getElementById("collectionLicenseForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const id=document.getElementById("collectionLicenseEditId").value;
+  const license=document.getElementById("collectionLicenseSelect").value.trim();
+  const button=document.getElementById("saveCollectionLicense");
+  if(!id||!license)return;
+  button.disabled=true;
+  try{
+    await collectionRequest("/collection/"+encodeURIComponent(id),{
+      method:"PUT",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({license})
+    });
+    collectionLicenseDialog.close();
+    await loadCollection();
+    collectionStatus.textContent="Licence de la Pop mise à jour.";
+  }catch(error){
+    collectionStatus.textContent="Modification de la licence impossible : "+error.message;
+  }finally{button.disabled=false;}
 });
 
 const collectionEditDialog=document.getElementById("collectionEditDialog");
