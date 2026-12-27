@@ -77,7 +77,7 @@ function syncActiveSearches() {
   activeSearchSyncQueue = activeSearchSyncQueue.then(async () => {
     const token = sessionStorage.getItem("cotepop_session_token");
     if (!token || !window.COTEPOP_USER_ID) return;
-    const activeSearches = searches.filter(item => item.enabled).slice(0, 3);
+    const activeSearches = searches.filter(item => item.enabled);
     const response = await fetch("https://cotepop-auth.geoffray72-belliot.workers.dev/searches", {
       method: "POST",
       headers: {
@@ -1967,7 +1967,7 @@ clearQuoteSearchButton.addEventListener('click', () => {
   vintedApiStatus.textContent = 'La cote Vinted utilise les prix affichés par les vendeurs, sans frais acheteur ni livraison.';
 });
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js?v=20261227-v22-network-refresh", { updateViaCache: "none" }).then(registration => registration.update()).catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js?v=20261227-push-ready", { updateViaCache: "none" }).then(registration => registration.update()).catch(() => {});
 render();
 syncSearchCount();
 syncActiveSearches();
