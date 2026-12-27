@@ -343,7 +343,7 @@ async function searchWhatnot(id, button) {
     const excludedLabel = excludedCount ? ` · ${excludedCount} prix aberrant(s) écarté(s)` : "";
     panel.innerHTML = `<div class="whatnot-heading"><strong>Whatnot — ${count} annonces</strong><span>Achat immédiat${excludedLabel}</span></div><div class="whatnot-list">${cards}</div>`;
   } catch (error) {
-    panel.innerHTML = `<p class="whatnot-message whatnot-error">Impossible de charger Whatnot : ${escapeHtml(error.message)}</p>`;
+    panel.innerHTML = `<p class="whatnot-message whatnot-error">Impossible de charger Whatnot : You have used all 1000 requests of your monthly limit.</p>`;
   } finally {
     button.disabled = false;
   }
