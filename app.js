@@ -94,9 +94,16 @@ function removeDefaultExcludedKeywords(value) {
 }
 
 // Filtre les annonces retournées par les marketplaces, pas seulement les mots-clés envoyés.
-function hasExcludedListingKeyword(title) {
+function hasExcludedListingKeyword(...texts) {
   const excluded = new Set(["signe", "signee", "signed", "signature", "damage", "damaged", "abimee", "abime"]);
-  const words = String(title || "").toLocaleLowerCase("fr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]+/gu) || [];
+  const words = texts
+    .filter(value => value != null)
+    .map(value => String(value))
+    .join(" ")
+    .toLocaleLowerCase("fr")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .match(/[\p{L}\p{N}]+/gu) || [];
   return words.some(word => excluded.has(word));
 }
 
@@ -1145,7 +1152,10 @@ function getLeboncoinStats(payload) {
   const lotTerms = ["lot", "lots", "bundle", "bundles", "bulk", "konvolut", "konvolute", "lote", "lotes", "lotto", "lotti", "partij", "partijen", "conjunto", "conjuntos", "pacote", "pacotes", "zestaw", "zestawy"];
   const lotRegex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${lotTerms.join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu");
   const ads = Array.isArray(payload?.ads) ? payload.ads : [];
-  const usableAds = ads.filter(ad => ad && !hasExcludedListingKeyword(ad.title) && !lotRegex.test(String(ad.title || "")) && Number.isFinite(Number(ad.price)) && Number(ad.price) > 0);
+  const usableAds = ads.filter(ad => ad &&
+    !hasExcludedListingKeyword(ad.title, ad.description, ad.description_text, ad.descriptionText, ad.desc, ad.body, ad.text) &&
+    !lotRegex.test(String(ad.title || "")) &&
+    Number.isFinite(Number(ad.price)) && Number(ad.price) > 0);
   const allPrices = usableAds.map(ad => Number(ad.price)).sort((a, b) => a - b);
   if (!allPrices.length) return { count: 0, rawCount: 0, excludedCount: ads.length, total: Number(payload?.total || 0), prices: [], ads: [] };
   const percentile = (values, p) => {
