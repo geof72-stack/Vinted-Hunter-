@@ -246,6 +246,80 @@ async function login(request, env, headers) {
 }
 
 // Synchronise le nombre de recherches enregistrées pour l'utilisateur connecté.
+async function saveActiveSearches(request, env, headers) {
+  const user = await authenticate(request, env);
+  if (!user) return json({ error: "Session invalide ou expirée." }, 401, headers);
+
+  const body = await readJson(request);
+  if (!body || !Array.isArray(body.searches) || body.searches.length > 3) {
+    return json({ error: "3 recherches actives maximum sont autorisées." }, 400, headers);
+  }
+
+  const seenIds = new Set();
+  const cleaned = [];
+  for (const item of body.searches) {
+    if (!item || typeof item !== "object" || item.enabled !== true) {
+      return json({ error: "Recherche active invalide." }, 400, headers);
+    }
+    const id = String(item.id || "");
+    const keywords = String(item.keywords || "").trim();
+    const minPrice = Number(item.minPrice || 0);
+    const maxPrice = Number(item.maxPrice || 0);
+    if (!id || id.length > 80 || seenIds.has(id) || !keywords || keywords.length > 100 ||
+        !Number.isFinite(minPrice) || minPrice < 0 ||
+        !Number.isFinite(maxPrice) || maxPrice < 0 ||
+        (maxPrice > 0 && minPrice > maxPrice)) {
+      return json({ error: "Paramètres d'une recherche active invalides." }, 400, headers);
+    }
+    seenIds.add(id);
+    cleaned.push({
+      id,
+      keywords,
+      brands: Array.isArray(item.brands) ? item.brands.slice(0, 10) : [],
+      stickers: Array.isArray(item.stickers) ? item.stickers.slice(0, 3) : [],
+      minPrice,
+      maxPrice,
+      excluded: Array.isArray(item.excluded) ? item.excluded.slice(0, 20) : [],
+      enabled: true
+    });
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const statements = [];
+  if (cleaned.length) {
+    const placeholders = cleaned.map(() => "?").join(", ");
+    statements.push(env.DB.prepare(
+      "DELETE FROM cotepop_active_searches WHERE user_id = ? AND search_id NOT IN (" + placeholders + ")"
+    ).bind(user.id, ...cleaned.map(item => item.id)));
+  } else {
+    statements.push(env.DB.prepare(
+      "DELETE FROM cotepop_active_searches WHERE user_id = ?"
+    ).bind(user.id));
+  }
+
+  for (const item of cleaned) {
+    const payload = JSON.stringify(item);
+    if (payload.length > 12000) {
+      return json({ error: "Une recherche contient trop de paramètres." }, 400, headers);
+    }
+    statements.push(env.DB.prepare(`
+      INSERT INTO cotepop_active_searches
+        (user_id, search_id, payload_json, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, search_id) DO UPDATE SET
+        payload_json = excluded.payload_json,
+        updated_at = excluded.updated_at
+    `).bind(user.id, item.id, payload, now, now));
+  }
+
+  await env.DB.batch(statements);
+  await env.DB.prepare(
+    "UPDATE users SET search_count = ? WHERE id = ?"
+  ).bind(cleaned.length, user.id).run();
+
+  return json({ success: true, active_search_count: cleaned.length, max_active_searches: 3 }, 200, headers);
+}
+
 async function updateSearchCount(request, env, headers) {
   const user = await authenticate(request, env);
   if (!user) {
@@ -756,6 +830,10 @@ async function handle(request, env) {
 
   if (path === "/search-count" && method === "POST") {
     return updateSearchCount(request, env, headers);
+  }
+
+  if (path === "/searches" && method === "POST") {
+    return saveActiveSearches(request, env, headers);
   }
 
   if (path === "/me" && method === "GET") {
