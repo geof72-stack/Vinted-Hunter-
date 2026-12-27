@@ -1593,15 +1593,24 @@ function renderEbayMarketCard(label, flag, payload, currency, requiredStickers =
 }
 
 
-function getVintedStats(payload, requiredStickers = []) {
+function getVintedStats(payload, requiredStickers = [], diagnosticMeta = {}) {
   const lotTerms = ["lot", "lots", "bundle", "bundles", "bulk", "konvolut", "konvolute", "lote", "lotes", "lotto", "lotti", "partij", "partijen", "conjunto", "conjuntos", "pacote", "pacotes", "zestaw", "zestawy"];
   const lotRegex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${lotTerms.join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu");
   const items = Array.isArray(payload?.items) ? payload.items : [];
-  const usable = items.filter(item => item && item.currency === "EUR" && !hasExcludedListingKeyword(item.title) &&
-    listingMatchesAllStickers(item, requiredStickers, ["title"]) &&
-    !lotRegex.test(String(item.title || "")) && Number.isFinite(Number(item.price)) && Number(item.price) > 0);
+  const rejected = { currency: 0, excludedKeyword: 0, sticker: 0, lot: 0, price: 0 };
+  const usable = [];
+  for (const item of items) {
+    if (!item) { rejected.price++; continue; }
+    if (item.currency !== "EUR") { rejected.currency++; continue; }
+    if (hasExcludedListingKeyword(item.title)) { rejected.excludedKeyword++; continue; }
+    if (!listingMatchesAllStickers(item, requiredStickers, ["title"])) { rejected.sticker++; continue; }
+    if (lotRegex.test(String(item.title || ""))) { rejected.lot++; continue; }
+    if (!Number.isFinite(Number(item.price)) || Number(item.price) <= 0) { rejected.price++; continue; }
+    usable.push(item);
+  }
   const allPrices = usable.map(item => Number(item.price)).sort((a,b) => a-b);
-  if (!allPrices.length) return { count: 0, rawCount: usable.length, excludedCount: items.length, total: Number(payload?.total || 0), prices: [], items: [] };
+  const diagnostic = { ...diagnosticMeta, uniqueReceived: items.length, ...rejected, retainedBeforeIqr: allPrices.length, excludedByIqr: 0 };
+  if (!allPrices.length) return { count: 0, rawCount: 0, excludedCount: items.length, total: Number(payload?.total || 0), prices: [], items: [], diagnostic };
   const percentile = (values, p) => {
     const pos = (values.length - 1) * p, lo = Math.floor(pos), fraction = pos - lo;
     return values[lo] + (values[Math.min(lo + 1, values.length - 1)] - values[lo]) * fraction;
@@ -1614,11 +1623,11 @@ function getVintedStats(payload, requiredStickers = []) {
   }
   const median = prices.length % 2 ? prices[Math.floor(prices.length / 2)] : (prices[prices.length/2-1] + prices[prices.length/2]) / 2;
   const retained = new Set(prices);
+  diagnostic.excludedByIqr = allPrices.length - prices.length;
   return { count: prices.length, rawCount: allPrices.length, excludedCount: items.length - prices.length,
     total: Number(payload?.total || 0), prices, items: usable.filter(item => retained.has(Number(item.price))),
-    mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median };
+    mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median, diagnostic };
 }
-
 function renderVintedQuote(stats) {
   if (!stats.count) return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>—</strong><span class="muted">Aucune annonce avec prix vendeur exploitable en euros</span></div></div>`;
   return `<div class="ebay-quote-result"><div class="ebay-quote-main"><span class="muted">Cote Vinted France</span><strong>${formatEbayPrice(stats.median, "EUR")}</strong></div>
@@ -1733,30 +1742,34 @@ async function fetchCollectionVintedStats(item) {
   const stickers = Array.isArray(item.stickers) && item.stickers.length ? item.stickers.slice(0,3) :
     (item.sticker ? [{keyword:String(item.sticker),display_name:String(item.sticker)}] : []);
   const stickerTerms = stickers.map(s=>s.keyword||s.display_name).filter(Boolean);
-  const nameWords=name.split(/\s+/).filter(Boolean), identity=nameWords.length?nameWords[nameWords.length-1]:"";
+  const nameWords=name.split(/\\s+/).filter(Boolean), identity=nameWords.length?nameWords[nameWords.length-1]:"";
   const queries=buildThreeVintedQueries([name,reference,...stickerTerms].filter(Boolean).join(" "));
-  if(!queries.length)return getVintedStats({items:[]},stickers);
+  if(!queries.length)return getVintedStats({items:[]},stickers,{queries:0,successfulQueries:0,searchReturned:0,identityRejected:0,referenceRejected:0,errors:[]});
   const responses=await Promise.allSettled(queries.map(async query=>{
     const url=new URL("/vinted-search",LEBONCOIN_WORKER_URL);url.searchParams.set("q",query);
     url.searchParams.set("brand_ids",QUOTE_VINTED_BRAND_IDS.join(","));return collectionFetchJson(url);
   }));
-  const merged=new Map();let successful=0;const errors=[];
+  const merged=new Map();let successful=0,searchReturned=0,identityRejected=0,referenceRejected=0;const errors=[];
   for(const result of responses){
     if(result.status!=="fulfilled"){errors.push(result.reason?.message||"Recherche Vinted indisponible");continue;}
     successful++;
-    for(const entry of (Array.isArray(result.value.items)?result.value.items:[])){
+    const entries=Array.isArray(result.value.items)?result.value.items:[];
+    searchReturned+=entries.length;
+    for(const entry of entries){
       const title=String(entry?.title||"").toLocaleLowerCase("fr");
       const hasIdentity=identity?title.includes(identity.toLocaleLowerCase("fr")):true;
       const hasReference=reference&&title.includes(reference.toLocaleLowerCase("fr"));
-      if(!hasIdentity||(reference&&!hasReference&&!listingMatchesAllStickers(entry,stickers,["title"])))continue;
+      if(!hasIdentity){identityRejected++;continue;}
+      if(reference&&!hasReference&&!listingMatchesAllStickers(entry,stickers,["title"])){referenceRejected++;continue;}
       const key=String(entry.itemId||entry.id||entry.url||entry.itemWebUrl||(String(entry.title||"")+"|"+String(entry.price||"")).toLocaleLowerCase("fr"));
       if(!merged.has(key))merged.set(key,entry);
     }
   }
   if(!successful)throw new Error(errors.join(" · ")||"Recherche Vinted impossible");
-  return getVintedStats({items:[...merged.values()],total:merged.size},stickers);
+  return getVintedStats({items:[...merged.values()],total:merged.size},stickers,{
+    queries:queries.length,successfulQueries:successful,searchReturned,identityRejected,referenceRejected,errors
+  });
 }
-
 async function calculateCollectionQuotes(item, output) {
   const stickers=Array.isArray(item.stickers)&&item.stickers.length?item.stickers.slice(0,3):
     (item.sticker?[{keyword:String(item.sticker),display_name:String(item.sticker)}]:[]);
@@ -1780,9 +1793,20 @@ async function calculateCollectionQuotes(item, output) {
   if(results[2].status==="fulfilled")addQuote("Vinted",results[2].value);
   if(results[3].status==="fulfilled")addQuote("Whatnot France",getWhatnotStats(results[3].value,"EUR",stickers));
   const average=quotes.length?quotes.reduce((sum,q)=>sum+q.value,0)/quotes.length:null;
+  const vintedStats=results[2].status==="fulfilled"?results[2].value:null;
+  const d=vintedStats?.diagnostic;
+  const diagnosticHtml=d?'<div class="collection-quote-diagnostic"><strong>Diagnostic Vinted</strong>'+
+    '<div>Recherches réussies : '+Number(d.successfulQueries||0)+' / '+Number(d.queries||0)+'</div>'+
+    '<div>Annonces reçues : '+Number(d.searchReturned||0)+' · Annonces uniques : '+Number(d.uniqueReceived||0)+'</div>'+
+    '<div>Écartées — identité : '+Number(d.identityRejected||0)+' · référence : '+Number(d.referenceRejected||0)+'</div>'+
+    '<div>Écartées — devise : '+Number(d.currency||0)+' · prix : '+Number(d.price||0)+'</div>'+
+    '<div>Écartées — sticker : '+Number(d.sticker||0)+' · mots exclus : '+Number(d.excludedKeyword||0)+' · lots : '+Number(d.lot||0)+'</div>'+
+    '<div>Retenues avant IQR : '+Number(d.retainedBeforeIqr||0)+' · écartées par IQR : '+Number(d.excludedByIqr||0)+'</div>'+
+    (d.errors?.length?'<small>'+escapeHtml(d.errors.join(" · "))+'</small>':'')+'</div>':'<div class="collection-quote-diagnostic">Diagnostic Vinted indisponible : '+escapeHtml(results[2].reason?.message||"réponse non disponible")+'</div>';
   output.innerHTML='<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne</span><strong>'+
     (average===null?"Indisponible":formatEbayPrice(average,"EUR"))+'</strong></div>'+
-    (stickers.length?'<small class="field-help">Filtre strict : '+escapeHtml(stickerTerms.join(" + "))+'</small>':'')+'</div>';
+    (stickers.length?'<small class="field-help">Filtre strict : '+escapeHtml(stickerTerms.join(" + "))+'</small>':'')+
+    diagnosticHtml+'</div>';
   return average===null ? null : { average, quotes };
 }
 
