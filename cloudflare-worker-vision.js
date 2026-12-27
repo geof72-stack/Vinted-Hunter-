@@ -305,6 +305,7 @@ async function identify(request, env, origin, user) {
     model: String(result.model || "").slice(0, 100),
     reference,
     sticker,
+    stickers,
     search_query: searchQuery,
     confidence,
     notes: String(result.notes || "").slice(0, 500),
@@ -320,7 +321,7 @@ async function getHistory(request, env, origin, user) {
   if (q) {
     const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
     result = await env.DB.prepare(
-      "SELECT id, item_name, reference, sticker, search_query, confidence, notes, created_at FROM identification_history WHERE user_id = ? AND (item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR stickers_json LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY created_at DESC, id DESC LIMIT ?"
+      "SELECT id, item_name, reference, sticker, search_query, confidence, notes, created_at FROM identification_history WHERE user_id = ? AND (item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY created_at DESC, id DESC LIMIT ?"
     ).bind(user.id, like, like, like, like, HISTORY_LIMIT).all();
   } else {
     result = await env.DB.prepare(
@@ -415,7 +416,8 @@ async function addCollectionItem(request, env, origin, user) {
   const itemName = String(result.item_name || "").trim().slice(0, 140);
   const license = String(result.license || result.brand || "").trim().slice(0, 100) || "Licence à identifier";
   const reference = String(result.reference || "").trim().slice(0, 80);
-  const sticker = normalizeSticker(result.sticker || "");
+  const stickers = normalizeCollectionStickers(result.stickers, result.sticker || "");
+  const sticker = stickers.map(item => item.keyword).join(" ");
   const searchQuery = String(result.search_query || "").trim().slice(0, 140);
   if (!itemName || !searchQuery) {
     return errorResponse("La Pop n'a pas pu être identifiée avec assez de précision. Essaie une photo plus nette.", 422, origin);
@@ -464,8 +466,8 @@ async function getCollection(request, env, origin, user) {
   if (q) {
     const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
     result = await env.DB.prepare(
-      "SELECT id, license, item_name, reference, sticker, stickers_json, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? AND (license LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
-    ).bind(user.id, like, like, like, like, like).all();
+      "SELECT id, license, item_name, reference, sticker, stickers_json, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? AND (license LIKE ? ESCAPE '\\' OR item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR stickers_json LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
+    ).bind(user.id, like, like, like, like, like, like).all();
   } else {
     result = await env.DB.prepare(
       "SELECT id, license, item_name, reference, sticker, stickers_json, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
@@ -506,7 +508,10 @@ async function updateCollectionItem(request, env, origin, user, id) {
   const reference = String(body.reference ?? row.reference ?? "").trim().slice(0, 80);
   let existingStickers = [];
   try { existingStickers = JSON.parse(row.stickers_json || "[]"); } catch {}
-  const stickers = normalizeCollectionStickers(body.stickers ?? existingStickers, body.sticker ?? row.sticker ?? "");
+  const stickers = normalizeCollectionStickers(
+    body.stickers !== undefined ? body.stickers : existingStickers,
+    body.stickers === undefined ? (body.sticker ?? row.sticker ?? "") : ""
+  );
   const sticker = stickers.map(item => item.keyword).join(" ");
   if (!license || !itemName) return errorResponse("La licence et le nom sont obligatoires.", 400, origin);
   const identityKey = collectionIdentityKey(license, itemName, reference, sticker);
