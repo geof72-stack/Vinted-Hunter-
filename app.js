@@ -568,8 +568,8 @@ document.getElementById("quoteStickerQuery")?.addEventListener("input", renderQu
 document.getElementById("collectionStickerQuery")?.addEventListener("input", renderCollectionStickerPicker);
 
 function normalizeStickerEvidence(value) {
-  return String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"")
-    .toLocaleLowerCase("fr").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .toLocaleLowerCase("fr").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 }
 function stickerEvidenceAliases(sticker) {
   const keyword = String(sticker?.keyword || sticker || "").trim();
@@ -577,15 +577,15 @@ function stickerEvidenceAliases(sticker) {
   const normalized = normalizeStickerEvidence(keyword + " " + displayName);
   const aliases = [keyword, displayName];
   const known = [
-    [/\\bnycc\\b|new york comic con/i,"NYCC","New York Comic Con"],
-    [/\\bsdcc\\b|san diego comic con/i,"SDCC","San Diego Comic Con"],
-    [/\\beccc\\b|emerald city comic con/i,"ECCC","Emerald City Comic Con"],
-    [/\\bc2e2\\b|chicago comic/i,"C2E2","Chicago Comic Expo"],
-    [/\\bccxp\\b/i,"CCXP","CCXP"],[/\\bmanila\\b/i,"MANILA","Manila Comic Con"],
-    [/\\bafrica\\b/i,"AFRICA","Comic Con Africa"],[/\\bchase\\b/i,"CHASE","Chase"],
-    [/\\bgitd\\b|glow in the dark/i,"GITD","Glow in the Dark"],
-    [/\\bmetallic\\b/i,"METALLIC","Metallic"],[/\\bflocked\\b/i,"FLOCKED","Flocked"],
-    [/\\bdiamond\\b/i,"DIAMOND","Diamond"]
+    [/\bnycc\b|new york comic con/i,"NYCC","New York Comic Con"],
+    [/\bsdcc\b|san diego comic con/i,"SDCC","San Diego Comic Con"],
+    [/\beccc\b|emerald city comic con/i,"ECCC","Emerald City Comic Con"],
+    [/\bc2e2\b|chicago comic/i,"C2E2","Chicago Comic Expo"],
+    [/\bccxp\b/i,"CCXP","CCXP"],[/\bmanila\b/i,"MANILA","Manila Comic Con"],
+    [/\bafrica\b/i,"AFRICA","Comic Con Africa"],[/\bchase\b/i,"CHASE","Chase"],
+    [/\bgitd\b|glow in the dark/i,"GITD","Glow in the Dark"],
+    [/\bmetallic\b/i,"METALLIC","Metallic"],[/\bflocked\b/i,"FLOCKED","Flocked"],
+    [/\bdiamond\b/i,"DIAMOND","Diamond"]
   ];
   for (const [pattern,shortName,longName] of known) if(pattern.test(normalized)) aliases.push(shortName,longName);
   return [...new Set(aliases.map(normalizeStickerEvidence).filter(Boolean))];
@@ -1585,7 +1585,7 @@ async function fetchCollectionVintedStats(item) {
   const stickers = Array.isArray(item.stickers) && item.stickers.length ? item.stickers.slice(0,3) :
     (item.sticker ? [{keyword:String(item.sticker),display_name:String(item.sticker)}] : []);
   const stickerTerms = stickers.map(s=>s.keyword||s.display_name).filter(Boolean);
-  const nameWords=name.split(/\\s+/).filter(Boolean), identity=nameWords.length?nameWords[nameWords.length-1]:"";
+  const nameWords=name.split(/\s+/).filter(Boolean), identity=nameWords.length?nameWords[nameWords.length-1]:"";
   const queries=buildThreeVintedQueries([name,reference,...stickerTerms].filter(Boolean).join(" "));
   if(!queries.length)return getVintedStats({items:[]},stickers);
   const responses=await Promise.allSettled(queries.map(async query=>{
