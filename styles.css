@@ -182,6 +182,10 @@
 @media(max-width:390px){.main-tabs{gap:4px}.tab-btn{padding:10px 4px;font-size:12px}.history-item{gap:8px;padding:9px}.history-thumb{width:78px;height:96px;flex-basis:78px}.history-actions button{padding:8px;font-size:10px}}
 
 
+/* Sélecteur de licence pour une Pop de la collection */
+#collectionLicenseDialog select{width:100%;box-sizing:border-box;padding:13px;border:1px solid #3a4b64;border-radius:11px;background:#0b1424;color:#fff;font-size:15px;margin:8px 0 14px}
+#collectionLicenseDialog .field-help{margin:8px 0}
+
 /* Ma Collection */
 .collection-add-card{padding:14px;border:1px solid #26364d;border-radius:14px;background:#0b1424;margin-bottom:16px}
 .collection-photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
