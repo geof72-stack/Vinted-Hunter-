@@ -191,7 +191,17 @@
       <div class="actions"><button type="button" class="secondary" id="cancelCollectionEdit">Annuler</button><span class="spacer"></span><button type="submit" class="primary" id="saveCollectionEdit">Enregistrer</button></div>
     </form>
   </dialog>
+  <dialog id="collectionLicenseDialog">
+    <form id="collectionLicenseForm">
+      <div class="dialog-head"><h2>Modifier la licence</h2><button type="button" class="icon-btn" id="closeCollectionLicense" aria-label="Fermer">✕</button></div>
+      <input type="hidden" id="collectionLicenseEditId">
+      <p id="collectionLicenseCurrent" class="field-help"></p>
+      <label for="collectionLicenseSelect">Choisir une licence existante</label>
+      <select id="collectionLicenseSelect" required></select>
+      <div class="actions"><button type="button" class="secondary" id="cancelCollectionLicense">Annuler</button><span class="spacer"></span><button type="submit" class="primary" id="saveCollectionLicense">Valider</button></div>
+    </form>
+  </dialog>
   <script src="auth.js?v=20261224-admin-link-fix"></script>
-  <script src="app.js?v=20261227-v22-collection-quote-cache"></script>
+  <script src="app.js?v=20261227-license-picker"></script>
 </body>
 </html>
