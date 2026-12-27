@@ -259,7 +259,7 @@ async function processGroup(env, group, stats) {
   const now = Math.floor(Date.now()/1000);
   let newCount = 0;
   for (const listing of listings) {
-    const listingKey = await hash(key + "|" + listing.market + "|" + listing.id);
+    const listingKey = await hash(key + "|" + listing.id);
     const exists = await env.DB.prepare("SELECT listing_key FROM cotepop_notification_seen WHERE listing_key=?").bind(listingKey).first();
     if (exists) continue;
     await env.DB.prepare("INSERT OR IGNORE INTO cotepop_notification_seen (listing_key,search_key,listing_id,created_at) VALUES (?,?,?,?)")
