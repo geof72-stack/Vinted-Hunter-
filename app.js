@@ -505,6 +505,99 @@ async function getSearchStickerImage(sticker) {
   searchStickerImageUrls.set(sticker.id, objectUrl);
   return objectUrl;
 }
+
+async function renderSharedStickerPicker(queryId, resultsId, selectedId, selected, setSelected, statusId) {
+  const queryInput = document.getElementById(queryId);
+  const results = document.getElementById(resultsId);
+  const selectedBox = document.getElementById(selectedId);
+  const status = document.getElementById(statusId);
+  if (!queryInput || !results || !selectedBox || !status) return;
+  if (!searchStickerCatalogLoaded) await loadSearchStickerCatalog();
+  selectedBox.innerHTML = "";
+  if (!selected.length) selectedBox.innerHTML = '<span class="field-help">Aucun sticker sélectionné.</span>';
+  selected.forEach(sticker => {
+    const chip = document.createElement("button");
+    chip.type = "button"; chip.className = "search-sticker-chip";
+    chip.textContent = (sticker.display_name || sticker.keyword) + " ×";
+    chip.addEventListener("click", () => {
+      const next = selected.filter(item => String(item.id) !== String(sticker.id));
+      setSelected(next);
+      renderSharedStickerPicker(queryId, resultsId, selectedId, next, setSelected, statusId);
+      if (queryId === "quoteStickerQuery") updateQuoteLinks();
+    });
+    selectedBox.appendChild(chip);
+  });
+  const term = String(queryInput.value || "").trim().toLocaleLowerCase("fr");
+  const matches = searchStickerCatalog.filter(sticker =>
+    !selected.some(item => String(item.id) === String(sticker.id)) &&
+    (!term || String(sticker.keyword || "").toLocaleLowerCase("fr").includes(term) ||
+      String(sticker.display_name || "").toLocaleLowerCase("fr").includes(term)));
+  results.innerHTML = "";
+  if (!matches.length) { results.innerHTML = '<span class="field-help">Aucun sticker correspondant.</span>'; return; }
+  for (const sticker of matches) {
+    const button = document.createElement("button"); button.type = "button"; button.className = "search-sticker-option";
+    const image = document.createElement("img"); image.alt = ""; image.loading = "lazy";
+    try { image.src = await getSearchStickerImage(sticker); } catch { image.classList.add("history-image-missing"); }
+    const label = document.createElement("span"), name = document.createElement("strong"), keyword = document.createElement("small");
+    name.textContent = sticker.display_name || sticker.keyword; keyword.textContent = sticker.keyword || "";
+    label.append(name, keyword); button.append(image, label);
+    button.addEventListener("click", () => {
+      if (selected.length >= 3) { status.textContent = "3 stickers maximum."; return; }
+      const next = [...selected, { id:String(sticker.id), keyword:String(sticker.keyword || ""), display_name:String(sticker.display_name || sticker.keyword || "") }];
+      setSelected(next);
+      status.textContent = next.length + " sticker(s) sélectionné(s). Les annonces devront correspondre à tous.";
+      renderSharedStickerPicker(queryId, resultsId, selectedId, next, setSelected, statusId);
+      if (queryId === "quoteStickerQuery") updateQuoteLinks();
+    });
+    results.appendChild(button);
+  }
+  status.textContent = selected.length
+    ? selected.length + " sticker(s) sélectionné(s). Correspondance obligatoire pour chacun."
+    : "Tu peux sélectionner jusqu'à 3 stickers.";
+}
+function renderQuoteStickerPicker() {
+  return renderSharedStickerPicker("quoteStickerQuery","quoteStickerResults","quoteStickerSelected",
+    selectedQuoteStickers,value=>{selectedQuoteStickers=value;},"quoteStickerStatus");
+}
+function renderCollectionStickerPicker() {
+  return renderSharedStickerPicker("collectionStickerQuery","collectionStickerResults","collectionStickerSelected",
+    selectedCollectionEditStickers,value=>{selectedCollectionEditStickers=value;},"collectionStickerStatus");
+}
+document.getElementById("quoteStickerQuery")?.addEventListener("focus", renderQuoteStickerPicker);
+document.getElementById("quoteStickerQuery")?.addEventListener("input", renderQuoteStickerPicker);
+document.getElementById("collectionStickerQuery")?.addEventListener("input", renderCollectionStickerPicker);
+
+function normalizeStickerEvidence(value) {
+  return String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"")
+    .toLocaleLowerCase("fr").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+}
+function stickerEvidenceAliases(sticker) {
+  const keyword = String(sticker?.keyword || sticker || "").trim();
+  const displayName = String(sticker?.display_name || "").trim();
+  const normalized = normalizeStickerEvidence(keyword + " " + displayName);
+  const aliases = [keyword, displayName];
+  const known = [
+    [/\\bnycc\\b|new york comic con/i,"NYCC","New York Comic Con"],
+    [/\\bsdcc\\b|san diego comic con/i,"SDCC","San Diego Comic Con"],
+    [/\\beccc\\b|emerald city comic con/i,"ECCC","Emerald City Comic Con"],
+    [/\\bc2e2\\b|chicago comic/i,"C2E2","Chicago Comic Expo"],
+    [/\\bccxp\\b/i,"CCXP","CCXP"],[/\\bmanila\\b/i,"MANILA","Manila Comic Con"],
+    [/\\bafrica\\b/i,"AFRICA","Comic Con Africa"],[/\\bchase\\b/i,"CHASE","Chase"],
+    [/\\bgitd\\b|glow in the dark/i,"GITD","Glow in the Dark"],
+    [/\\bmetallic\\b/i,"METALLIC","Metallic"],[/\\bflocked\\b/i,"FLOCKED","Flocked"],
+    [/\\bdiamond\\b/i,"DIAMOND","Diamond"]
+  ];
+  for (const [pattern,shortName,longName] of known) if(pattern.test(normalized)) aliases.push(shortName,longName);
+  return [...new Set(aliases.map(normalizeStickerEvidence).filter(Boolean))];
+}
+function listingMatchesAllStickers(listing, stickers, fields=["title"]) {
+  const required = Array.isArray(stickers) ? stickers : [];
+  if (!required.length) return true;
+  const text = fields.map(field => listing?.[field] || "").join(" ");
+  const normalizedText = " " + normalizeStickerEvidence(text) + " ";
+  return required.every(sticker => stickerEvidenceAliases(sticker).some(alias => normalizedText.includes(" " + alias + " ")));
+}
+
 async function renderSearchStickerResults() {
   const container = document.getElementById("searchStickerResults");
   if (!container) return;
@@ -653,6 +746,8 @@ document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener(
 
 // Recherche Cotes : liens directs et estimation automatique des prix eBay.
 const quoteQuery = document.getElementById("quoteQuery");
+let selectedQuoteStickers = [];
+let selectedCollectionEditStickers = [];
 // Dans l’onglet Cotes, Funko et Funko Pop sont toujours sélectionnés
 // en arrière-plan : les cases ne sont pas affichées à l’utilisateur.
 const QUOTE_BRAND_NAMES = ["Funko", "Funko Pop"];
@@ -699,12 +794,12 @@ function cleanPhotoSearchQuery(value) {
 function quoteSearchText() {
   // eBay et Leboncoin : rechercher uniquement « Pop » + les mots-clés.
   // Ne pas ajouter Funko ni Funko Pop en entier.
-  return vintedSearchTerms(["Pop", removeParentheticalInfo(quoteQuery.value)].filter(Boolean).join(" "));
+  return vintedSearchTerms(["Pop", removeParentheticalInfo(quoteQuery.value), ...selectedQuoteStickers.map(item=>item.keyword)].filter(Boolean).join(" "));
 }
 function quoteVintedSearchText() {
   // Vinted : les marques sont filtrées directement par leurs identifiants.
   // Le texte de recherche ne contient donc que les mots-clés de la figurine.
-  return vintedSearchTerms(removeParentheticalInfo(quoteQuery.value));
+  return vintedSearchTerms([removeParentheticalInfo(quoteQuery.value), ...selectedQuoteStickers.map(item=>item.keyword)].filter(Boolean).join(" "));
 }
 function updateQuoteLinks() {
   const q = quoteSearchText();
@@ -1067,7 +1162,10 @@ async function loadCollection() {
         title.textContent = item.item_name || "Pop sans nom";
         const details = document.createElement("p");
         details.className = "history-details";
-        details.textContent = ["N° " + (item.reference || "non renseigné"), item.sticker].filter(Boolean).join(" · ");
+        const itemStickerList = Array.isArray(item.stickers) && item.stickers.length
+          ? item.stickers.map(sticker => sticker.display_name || sticker.keyword).filter(Boolean).join(" + ")
+          : (item.sticker || "");
+        details.textContent = ["N° " + (item.reference || "non renseigné"), itemStickerList].filter(Boolean).join(" · ");
         const actions = document.createElement("div");
         actions.className = "history-actions";
         const quoteOutput = document.createElement("div");
@@ -1079,23 +1177,17 @@ async function loadCollection() {
         edit.type = "button";
         edit.className = "secondary";
         edit.textContent = "Modifier";
-        edit.addEventListener("click", async () => {
-          const newName = prompt("Nom du personnage :", item.item_name || "");
-          if (newName === null) return;
-          const newLicense = prompt("Licence / catégorie :", item.license || "");
-          if (newLicense === null) return;
-          const newReference = prompt("Numéro Funko :", item.reference || "");
-          if (newReference === null) return;
-          const newSticker = prompt("Sticker (laisser vide si aucun) :", item.sticker || "");
-          if (newSticker === null) return;
-          try {
-            await collectionRequest("/collection/" + encodeURIComponent(item.id), {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ item_name: newName, license: newLicense, reference: newReference, sticker: newSticker })
-            });
-            await loadCollection();
-          } catch (error) { collectionStatus.textContent = "Modification impossible : " + error.message; }
+        edit.addEventListener("click", () => {
+          document.getElementById("collectionEditId").value=item.id;
+          document.getElementById("collectionEditName").value=item.item_name||"";
+          document.getElementById("collectionEditLicense").value=item.license||"";
+          document.getElementById("collectionEditReference").value=item.reference||"";
+          selectedCollectionEditStickers=Array.isArray(item.stickers)&&item.stickers.length
+            ? item.stickers.map(s=>({id:String(s.id||""),keyword:String(s.keyword||""),display_name:String(s.display_name||s.keyword||"")}))
+            : (item.sticker?[{id:"",keyword:String(item.sticker),display_name:String(item.sticker)}]:[]);
+          document.getElementById("collectionStickerQuery").value="";
+          document.getElementById("collectionEditDialog").showModal();
+          renderCollectionStickerPicker();
         });
         const remove = document.createElement("button");
         remove.type = "button";
@@ -1153,6 +1245,25 @@ collectionSearchInput.addEventListener("input", () => {
   collectionSearchTimer = setTimeout(loadCollection, 300);
 });
 
+const collectionEditDialog=document.getElementById("collectionEditDialog");
+document.getElementById("closeCollectionEdit").addEventListener("click",()=>collectionEditDialog.close());
+document.getElementById("cancelCollectionEdit").addEventListener("click",()=>collectionEditDialog.close());
+collectionEditDialog.addEventListener("click",event=>{if(event.target===collectionEditDialog)collectionEditDialog.close();});
+document.getElementById("collectionEditForm").addEventListener("submit",async event=>{
+  event.preventDefault();const id=document.getElementById("collectionEditId").value;
+  const button=document.getElementById("saveCollectionEdit");button.disabled=true;
+  try{
+    await collectionRequest("/collection/"+encodeURIComponent(id),{method:"PUT",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({item_name:document.getElementById("collectionEditName").value.trim(),
+        license:document.getElementById("collectionEditLicense").value.trim(),
+        reference:document.getElementById("collectionEditReference").value.trim(),
+        stickers:selectedCollectionEditStickers.map(s=>({id:s.id,keyword:s.keyword,display_name:s.display_name}))})});
+    collectionEditDialog.close();await loadCollection();
+  }catch(error){document.getElementById("collectionStickerStatus").textContent="Modification impossible : "+error.message;}
+  finally{button.disabled=false;}
+});
+
+
 // Recherche eBay via le Worker Cloudflare : les identifiants restent côté serveur.
 const EBAY_WORKER_URL = "https://cotepop-ebay.geoffray72-belliot.workers.dev";
 const LEBONCOIN_WORKER_URL = "https://cotepop-leboncoin.geoffray72-belliot.workers.dev";
@@ -1189,12 +1300,13 @@ function ebayTitleMatchesAllKeywords(title, query) {
   return requiredTokens.every(token => titleTokens.has(token));
 }
 
-function getEbayStats(payload, currency, queryText = quoteQuery.value) {
+function getEbayStats(payload, currency, queryText = quoteQuery.value, requiredStickers = []) {
   // Pour les recherches NYCC/SDCC, écarter les annonces contenant « shared ».
   const isComicConSearch = /\b(?:NYCC|SDCC)\b/i.test(String(queryText || ""));
   const items = (payload?.items || [])
     .filter(item => !/\blots?\b/i.test(String(item?.title || "")))
     .filter(item => !hasExcludedListingKeyword(item?.title))
+    .filter(item => listingMatchesAllStickers(item, requiredStickers, ["title"]))
     .filter(item => ebayTitleMatchesAllKeywords(item?.title, queryText))
     .filter(item => !isComicConSearch || !/\bshared\b/i.test(String(item?.title || "")))
     .filter(item => item && item.price != null && (!item.currency || item.currency === currency))
@@ -1223,12 +1335,13 @@ function getEbayStats(payload, currency, queryText = quoteQuery.value) {
     total: Number(payload?.total || 0), prices, items: retainedItems, mean: prices.reduce((sum, price) => sum + price, 0) / prices.length, median };
 }
 
-function getLeboncoinStats(payload) {
+function getLeboncoinStats(payload, requiredStickers = []) {
   const lotTerms = ["lot", "lots", "bundle", "bundles", "bulk", "konvolut", "konvolute", "lote", "lotes", "lotto", "lotti", "partij", "partijen", "conjunto", "conjuntos", "pacote", "pacotes", "zestaw", "zestawy"];
   const lotRegex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${lotTerms.join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu");
   const ads = Array.isArray(payload?.ads) ? payload.ads : [];
   const usableAds = ads.filter(ad => ad &&
     !hasExcludedListingKeyword(ad.title, ad.description, ad.description_text, ad.descriptionText, ad.desc, ad.body, ad.text) &&
+    listingMatchesAllStickers(ad, requiredStickers, ["title"]) &&
     !lotRegex.test(String(ad.title || "")) &&
     Number.isFinite(Number(ad.price)) && Number(ad.price) > 0);
   const allPrices = usableAds.map(ad => Number(ad.price)).sort((a, b) => a - b);
@@ -1309,8 +1422,8 @@ function renderLeboncoinQuote(stats, ads = []) {
     </div>`;
 }
 
-function renderEbayMarketCard(label, flag, payload, currency) {
-  const stats = getEbayStats(payload, currency);
+function renderEbayMarketCard(label, flag, payload, currency, requiredStickers = []) {
+  const stats = getEbayStats(payload, currency, quoteSearchText(), requiredStickers);
   if (!stats.count) return `
     <div class="ebay-quote-result">
       <div class="ebay-quote-flag-emoji" role="img" aria-label="${label}">${flag}</div>
@@ -1332,11 +1445,13 @@ function renderEbayMarketCard(label, flag, payload, currency) {
 }
 
 
-function getVintedStats(payload) {
+function getVintedStats(payload, requiredStickers = []) {
   const lotTerms = ["lot", "lots", "bundle", "bundles", "bulk", "konvolut", "konvolute", "lote", "lotes", "lotto", "lotti", "partij", "partijen", "conjunto", "conjuntos", "pacote", "pacotes", "zestaw", "zestawy"];
   const lotRegex = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${lotTerms.join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu");
   const items = Array.isArray(payload?.items) ? payload.items : [];
-  const usable = items.filter(item => item && item.currency === "EUR" && !hasExcludedListingKeyword(item.title) && !lotRegex.test(String(item.title || "")) && Number.isFinite(Number(item.price)) && Number(item.price) > 0);
+  const usable = items.filter(item => item && item.currency === "EUR" && !hasExcludedListingKeyword(item.title) &&
+    listingMatchesAllStickers(item, requiredStickers, ["title"]) &&
+    !lotRegex.test(String(item.title || "")) && Number.isFinite(Number(item.price)) && Number(item.price) > 0);
   const allPrices = usable.map(item => Number(item.price)).sort((a,b) => a-b);
   if (!allPrices.length) return { count: 0, rawCount: usable.length, excludedCount: items.length, total: Number(payload?.total || 0), prices: [], items: [] };
   const percentile = (values, p) => {
@@ -1364,10 +1479,11 @@ function renderVintedQuote(stats) {
   </div>`;
 }
 
-function getWhatnotStats(payload, currency) {
+function getWhatnotStats(payload, currency, requiredStickers = []) {
   const listings = Array.isArray(payload?.listings) ? payload.listings : [];
   const usable = listings.filter(item =>
     item && item.buying_format === "buy_it_now" &&
+    listingMatchesAllStickers(item, requiredStickers, ["title","description","subtitle","condition"]) &&
     Number.isFinite(Number(item.price)) && Number(item.price) > 0 &&
     item.currency === currency
   ).sort((a, b) => Number(a.price) - Number(b.price));
@@ -1425,8 +1541,8 @@ async function fetchWhatnotQuote(query) {
   if (!response.ok || data.error) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
 
   // Séparer strictement les devises : aucune conversion ni médiane mélangée.
-  whatnotApiResults.innerHTML = renderWhatnotQuote(getWhatnotStats(data, "EUR"), "EUR");
-  whatnotUsdApiResults.innerHTML = renderWhatnotQuote(getWhatnotStats(data, "USD"), "USD");
+  whatnotApiResults.innerHTML = renderWhatnotQuote(getWhatnotStats(data, "EUR", selectedQuoteStickers), "EUR");
+  whatnotUsdApiResults.innerHTML = renderWhatnotQuote(getWhatnotStats(data, "USD", selectedQuoteStickers), "USD");
 }
 
 async function fetchVintedQuote(query) {
@@ -1452,7 +1568,7 @@ async function fetchVintedQuote(query) {
     }
   }
   if (!successful) throw new Error(errors.join(" · ") || "Les recherches Vinted ont échoué.");
-  const stats = getVintedStats({ items: [...merged.values()], total: merged.size });
+  const stats = getVintedStats({ items: [...merged.values()], total: merged.size }, selectedQuoteStickers);
   vintedApiResults.innerHTML = renderVintedQuote(stats);
   vintedApiStatus.textContent = `Vinted : ${stats.count} annonce(s) retenue(s) sur ${successful} recherche(s), ${stats.excludedCount} écartée(s). Prix vendeur uniquement.`;
 }
@@ -1465,98 +1581,60 @@ async function collectionFetchJson(url) {
   return data;
 }
 async function fetchCollectionVintedStats(item) {
-  // Vinted peut manquer des annonces lorsque le nom, le numéro et le sticker
-  // sont tous imposés dans une seule recherche. On lance plusieurs recherches
-  // complémentaires puis on fusionne les résultats sans doublons.
-  const name = String(item.item_name || "").trim();
-  const reference = String(item.reference || "").trim();
-  const sticker = String(item.sticker || "").trim();
-  const nameWords = name.split(/\s+/).filter(Boolean);
-  const identity = nameWords.length ? nameWords[nameWords.length - 1] : "";
-  const queries = buildThreeVintedQueries([name, reference, sticker].filter(Boolean).join(" "));
-
-  if (!queries.length) return getVintedStats({ items: [] });
-
-  const responses = await Promise.allSettled(queries.map(async query => {
-    const url = new URL("/vinted-search", LEBONCOIN_WORKER_URL);
-    url.searchParams.set("q", query);
-    url.searchParams.set("brand_ids", QUOTE_VINTED_BRAND_IDS.join(","));
-    return collectionFetchJson(url);
+  const name = String(item.item_name || "").trim(), reference = String(item.reference || "").trim();
+  const stickers = Array.isArray(item.stickers) && item.stickers.length ? item.stickers.slice(0,3) :
+    (item.sticker ? [{keyword:String(item.sticker),display_name:String(item.sticker)}] : []);
+  const stickerTerms = stickers.map(s=>s.keyword||s.display_name).filter(Boolean);
+  const nameWords=name.split(/\\s+/).filter(Boolean), identity=nameWords.length?nameWords[nameWords.length-1]:"";
+  const queries=buildThreeVintedQueries([name,reference,...stickerTerms].filter(Boolean).join(" "));
+  if(!queries.length)return getVintedStats({items:[]},stickers);
+  const responses=await Promise.allSettled(queries.map(async query=>{
+    const url=new URL("/vinted-search",LEBONCOIN_WORKER_URL);url.searchParams.set("q",query);
+    url.searchParams.set("brand_ids",QUOTE_VINTED_BRAND_IDS.join(","));return collectionFetchJson(url);
   }));
-
-  const merged = new Map();
-  let successfulSearches = 0;
-  const errors = [];
-  for (const result of responses) {
-    if (result.status !== "fulfilled") {
-      errors.push(result.reason?.message || "Recherche Vinted indisponible");
-      continue;
-    }
-    successfulSearches++;
-    const entries = Array.isArray(result.value.items) ? result.value.items : [];
-    for (const entry of entries) {
-      const title = String(entry?.title || "").toLocaleLowerCase("fr");
-      const hasIdentity = identity
-        ? title.includes(identity.toLocaleLowerCase("fr"))
-        : true;
-      const hasReference = reference && title.includes(reference.toLocaleLowerCase("fr"));
-      const hasSticker = sticker && title.includes(sticker.toLocaleLowerCase("fr"));
-      // Garder uniquement les annonces correspondant au personnage et au
-      // numéro ou sticker recherché : la recherche large ne doit pas polluer la cote.
-      if (!hasIdentity || (!hasReference && !hasSticker)) continue;
-      const key = String(entry.itemId || entry.id || entry.url || entry.itemWebUrl ||
-        (String(entry.title || "") + "|" + String(entry.price || "")).toLocaleLowerCase("fr"));
-      if (!merged.has(key)) merged.set(key, entry);
+  const merged=new Map();let successful=0;const errors=[];
+  for(const result of responses){
+    if(result.status!=="fulfilled"){errors.push(result.reason?.message||"Recherche Vinted indisponible");continue;}
+    successful++;
+    for(const entry of (Array.isArray(result.value.items)?result.value.items:[])){
+      const title=String(entry?.title||"").toLocaleLowerCase("fr");
+      const hasIdentity=identity?title.includes(identity.toLocaleLowerCase("fr")):true;
+      const hasReference=reference&&title.includes(reference.toLocaleLowerCase("fr"));
+      if(!hasIdentity||(reference&&!hasReference&&!listingMatchesAllStickers(entry,stickers,["title"])))continue;
+      const key=String(entry.itemId||entry.id||entry.url||entry.itemWebUrl||(String(entry.title||"")+"|"+String(entry.price||"")).toLocaleLowerCase("fr"));
+      if(!merged.has(key))merged.set(key,entry);
     }
   }
-
-  if (!successfulSearches) throw new Error(errors.join(" · ") || "Recherche Vinted impossible");
-  return getVintedStats({ items: [...merged.values()], total: merged.size });
+  if(!successful)throw new Error(errors.join(" · ")||"Recherche Vinted impossible");
+  return getVintedStats({items:[...merged.values()],total:merged.size},stickers);
 }
 
 async function calculateCollectionQuotes(item, output) {
-  // Les autres plateformes conservent leur recherche habituelle.
-  const baseQuery = [item.item_name, item.reference, item.sticker].filter(Boolean).join(" ").trim();
-  if (!baseQuery) { output.textContent = "Aucun mot-clé fiable pour rechercher cette Pop."; return; }
-  // Même nettoyage des parenthèses que dans l’onglet Cotes :
-  // les précisions entre parenthèses ne doivent pas bloquer les annonces Whatnot.
-  const cleanBaseQuery = removeParentheticalInfo(baseQuery);
-  const vintedQuery = vintedSearchTerms(cleanBaseQuery);
-  const marketplaceQuery = normalizeQueryTerms(vintedSearchTerms(["Pop", cleanBaseQuery].join(" ")));
-  output.textContent = "Calcul des cotes…";
-  const ebayUrl = new URL("/multi-search", EBAY_WORKER_URL);
-  ebayUrl.searchParams.set("q", marketplaceQuery);
-  ebayUrl.searchParams.set("limit", "50");
-  ebayUrl.searchParams.set("marketplaces", "EBAY_FR");
-  const lbcUrl = new URL("/search", LEBONCOIN_WORKER_URL);
-  lbcUrl.searchParams.set("q", marketplaceQuery);
-  const whatnotUrl = new URL("/whatnot-search", LEBONCOIN_WORKER_URL);
-  whatnotUrl.searchParams.set("q", vintedQuery);
-  const results = await Promise.allSettled([
-    collectionFetchJson(ebayUrl), collectionFetchJson(lbcUrl),
-    fetchCollectionVintedStats(item), collectionFetchJson(whatnotUrl)
-  ]);
-  const quotes = [];
-  const failures = [];
-  const addQuote = (label, stats, error) => {
-    if (error) { failures.push(label + " : " + error); return; }
-    if (stats && stats.count > 0 && Number.isFinite(stats.median)) {
-      quotes.push({ label, value: stats.median, count: stats.count });
-    }
-  };
-  if (results[0].status === "fulfilled") {
-    const market = results[0].value.markets?.EBAY_FR || {};
-    addQuote("eBay France", getEbayStats({ items: market.items || [], total: market.total || 0 }, "EUR", marketplaceQuery));
-  } else addQuote("eBay France", null, results[0].reason?.message || "indisponible");
-  if (results[1].status === "fulfilled") addQuote("Leboncoin", getLeboncoinStats(results[1].value));
-  else addQuote("Leboncoin", null, results[1].reason?.message || "indisponible");
-  if (results[2].status === "fulfilled") addQuote("Vinted", results[2].value);
-  else addQuote("Vinted", null, results[2].reason?.message || "indisponible");
-  if (results[3].status === "fulfilled") addQuote("Whatnot France", getWhatnotStats(results[3].value, "EUR"));
-  else addQuote("Whatnot France", null, results[3].reason?.message || "indisponible");
-  const average = quotes.length ? quotes.reduce((sum, quote) => sum + quote.value, 0) / quotes.length : null;
-  output.innerHTML = '<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne</span><strong>' +
-    (average === null ? "Indisponible" : formatEbayPrice(average, "EUR")) + '</strong></div></div>';
+  const stickers=Array.isArray(item.stickers)&&item.stickers.length?item.stickers.slice(0,3):
+    (item.sticker?[{keyword:String(item.sticker),display_name:String(item.sticker)}]:[]);
+  const stickerTerms=stickers.map(s=>s.keyword||s.display_name).filter(Boolean);
+  const baseQuery=[item.item_name,item.reference,...stickerTerms].filter(Boolean).join(" ").trim();
+  if(!baseQuery){output.textContent="Aucun mot-clé fiable pour rechercher cette Pop.";return null;}
+  const cleanBaseQuery=removeParentheticalInfo(baseQuery);
+  const vintedQuery=vintedSearchTerms(cleanBaseQuery);
+  const marketplaceQuery=normalizeQueryTerms(vintedSearchTerms(["Pop",cleanBaseQuery].join(" ")));
+  output.textContent="Calcul des cotes…";
+  const ebayUrl=new URL("/multi-search",EBAY_WORKER_URL);ebayUrl.searchParams.set("q",marketplaceQuery);
+  ebayUrl.searchParams.set("limit","50");ebayUrl.searchParams.set("marketplaces","EBAY_FR");
+  const lbcUrl=new URL("/search",LEBONCOIN_WORKER_URL);lbcUrl.searchParams.set("q",marketplaceQuery);
+  const whatnotUrl=new URL("/whatnot-search",LEBONCOIN_WORKER_URL);whatnotUrl.searchParams.set("q",vintedQuery);
+  const results=await Promise.allSettled([collectionFetchJson(ebayUrl),collectionFetchJson(lbcUrl),fetchCollectionVintedStats(item),collectionFetchJson(whatnotUrl)]);
+  const quotes=[];
+  const addQuote=(label,stats)=>{if(stats&&stats.count>0&&Number.isFinite(stats.median))quotes.push({label,value:stats.median,count:stats.count});};
+  if(results[0].status==="fulfilled"){const market=results[0].value.markets?.EBAY_FR||{};
+    addQuote("eBay France",getEbayStats({items:market.items||[],total:market.total||0},"EUR",marketplaceQuery,stickers));}
+  if(results[1].status==="fulfilled")addQuote("Leboncoin",getLeboncoinStats(results[1].value,stickers));
+  if(results[2].status==="fulfilled")addQuote("Vinted",results[2].value);
+  if(results[3].status==="fulfilled")addQuote("Whatnot France",getWhatnotStats(results[3].value,"EUR",stickers));
+  const average=quotes.length?quotes.reduce((sum,q)=>sum+q.value,0)/quotes.length:null;
+  output.innerHTML='<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne</span><strong>'+
+    (average===null?"Indisponible":formatEbayPrice(average,"EUR"))+'</strong></div>'+
+    (stickers.length?'<small class="field-help">Filtre strict : '+escapeHtml(stickerTerms.join(" + "))+'</small>':'')+'</div>';
   return average;
 }
 
@@ -1565,7 +1643,7 @@ async function fetchEbayQuotes(query) {
   const endpoint = new URL("/multi-search", EBAY_WORKER_URL);
   // Même requête pour eBay France, US et Europe : « Pop » + mots-clés.
   // On la reconstruit ici explicitement pour ne pas dépendre du filtre Vinted.
-  const ebayQuery = normalizeQueryTerms(["Pop", removeParentheticalInfo(quoteQuery.value)].filter(Boolean).join(" "));
+  const ebayQuery = normalizeQueryTerms(quoteSearchText());
   endpoint.searchParams.set("q", ebayQuery);
   endpoint.searchParams.set("limit", "50");
   endpoint.searchParams.set("marketplaces", "EBAY_FR,EBAY_US,EBAY_DE,EBAY_IT,EBAY_ES,EBAY_NL,EBAY_BE");
@@ -1590,10 +1668,10 @@ async function fetchEbayQuotes(query) {
     });
   });
   const europe = { items: europeItems, total: europeTotal };
-  ebayFranceResults.innerHTML = renderEbayMarketCard("eBay", "🇫🇷", markets.EBAY_FR, "EUR");
+  ebayFranceResults.innerHTML = renderEbayMarketCard("eBay", "🇫🇷", markets.EBAY_FR, "EUR", selectedQuoteStickers);
   ebayApiResults.innerHTML = `<div class="ebay-quote-results-list">
-    ${renderEbayMarketCard("eBay US", "🇺🇸", markets.EBAY_US, "USD")}
-    ${renderEbayMarketCard("eBay EU", "🇪🇺", europe, "EUR")}
+    ${renderEbayMarketCard("eBay US", "🇺🇸", markets.EBAY_US, "USD", selectedQuoteStickers)}
+    ${renderEbayMarketCard("eBay EU", "🇪🇺", europe, "EUR", selectedQuoteStickers)}
   </div>`;
   ebayApiStatus.textContent = "Calcul des cotes eBay terminé. La France est incluse dans la cote européenne.";
 }
@@ -1604,7 +1682,7 @@ async function fetchLeboncoinQuote(query) {
   const response = await fetch(endpoint.toString(), { headers: { "Accept": "application/json" } });
   const data = await response.json();
   if (!response.ok) throw new Error(data.details || data.error || `Erreur HTTP ${response.status}`);
-  const stats = getLeboncoinStats(data);
+  const stats = getLeboncoinStats(data, selectedQuoteStickers);
   leboncoinApiResults.innerHTML = renderLeboncoinQuote(stats, data.ads);
   leboncoinApiStatus.textContent = `Leboncoin : ${stats.count} annonce(s) retenue(s), ${stats.excludedCount} écartée(s). Filtre IQR appliqué à partir de 8 prix.`;
 }
@@ -1659,6 +1737,9 @@ quoteApiButton.addEventListener("click", async () => {
 
 clearQuoteSearchButton.addEventListener('click', () => {
   quoteQuery.value = '';
+  selectedQuoteStickers = [];
+  document.getElementById("quoteStickerQuery").value = "";
+  renderQuoteStickerPicker();
   photoGenericSearch = false;
   selectedPhoto = null;
   photoInput.value = '';
