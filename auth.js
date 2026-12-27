@@ -58,6 +58,62 @@
     const label = document.createElement("span");
     label.style.setProperty("display", "block", "important");
     label.textContent = "Connecté : " + user.username;
+    const notificationButton = document.createElement("button");
+    notificationButton.type = "button";
+    notificationButton.textContent = "Activer les notifications";
+    notificationButton.style.setProperty("display", "block", "important");
+    notificationButton.style.setProperty("width", "auto", "important");
+    notificationButton.style.setProperty("margin", "0", "important");
+    notificationButton.style.setProperty("padding", "9px 16px", "important");
+    notificationButton.style.setProperty("border", "1px solid #22d3ee", "important");
+    notificationButton.style.setProperty("border-radius", "9px", "important");
+    notificationButton.style.setProperty("background", "#12334a", "important");
+    notificationButton.style.setProperty("color", "#e0f2fe", "important");
+    notificationButton.style.setProperty("font-weight", "700", "important");
+    notificationButton.addEventListener("click", async () => {
+      notificationButton.disabled = true;
+      const originalLabel = notificationButton.textContent;
+      notificationButton.textContent = "Activation…";
+      try {
+        if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+          throw new Error("Les notifications ne sont pas prises en charge par ce navigateur.");
+        }
+        const token = sessionStorage.getItem(TOKEN_KEY);
+        const headers = { "Authorization": "Bearer " + token };
+        const configResponse = await fetch(AUTH_URL + "/push-config", { headers });
+        const config = await configResponse.json().catch(() => ({}));
+        if (!configResponse.ok || !config.publicKey) {
+          throw new Error("Le service de notifications n'est pas encore configuré.");
+        }
+        const registration = await navigator.serviceWorker.ready;
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") throw new Error("Autorisation de notification refusée.");
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          const padding = "=".repeat((4 - config.publicKey.length % 4) % 4);
+          const raw = atob((config.publicKey + padding).replace(/-/g, "+").replace(/_/g, "/"));
+          const applicationServerKey = Uint8Array.from(raw, char => char.charCodeAt(0));
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey
+          });
+        }
+        const response = await fetch(AUTH_URL + "/push-subscription", {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ subscription: subscription.toJSON() })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Enregistrement impossible.");
+        notificationButton.textContent = "Notifications activées";
+      } catch (error) {
+        notificationButton.textContent = originalLabel;
+        alert(error.message || "Impossible d'activer les notifications.");
+      } finally {
+        notificationButton.disabled = false;
+      }
+    });
+
     const logout = document.createElement("button");
     logout.type = "button";
     logout.textContent = "Déconnexion";
@@ -73,6 +129,18 @@
     logout.addEventListener("click", async () => {
       const token = sessionStorage.getItem(TOKEN_KEY);
       try {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        if (subscription) {
+          await fetch(AUTH_URL + "/push-subscription", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+            body: JSON.stringify({ endpoint: subscription.endpoint })
+          });
+          await subscription.unsubscribe();
+        }
+      } catch (_) {}
+      try {
         await fetch(AUTH_URL + "/logout", {
           method: "POST",
           headers: { "Authorization": "Bearer " + token }
@@ -81,7 +149,7 @@
       sessionStorage.removeItem(TOKEN_KEY);
       location.reload();
     });
-    bar.append(label, logout);
+    bar.append(label, notificationButton, logout);
     const app = document.querySelector("main.app");
     app.insertBefore(bar, app.firstChild);
     document.dispatchEvent(new CustomEvent("cotepop-auth-ready", { detail: { user } }));
