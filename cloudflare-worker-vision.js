@@ -320,7 +320,7 @@ async function getHistory(request, env, origin, user) {
   if (q) {
     const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
     result = await env.DB.prepare(
-      "SELECT id, item_name, reference, sticker, search_query, confidence, notes, created_at FROM identification_history WHERE user_id = ? AND (item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY created_at DESC, id DESC LIMIT ?"
+      "SELECT id, item_name, reference, sticker, search_query, confidence, notes, created_at FROM identification_history WHERE user_id = ? AND (item_name LIKE ? ESCAPE '\\' OR reference LIKE ? ESCAPE '\\' OR sticker LIKE ? ESCAPE '\\' OR stickers_json LIKE ? ESCAPE '\\' OR search_query LIKE ? ESCAPE '\\') ORDER BY created_at DESC, id DESC LIMIT ?"
     ).bind(user.id, like, like, like, like, HISTORY_LIMIT).all();
   } else {
     result = await env.DB.prepare(
@@ -468,7 +468,7 @@ async function getCollection(request, env, origin, user) {
     ).bind(user.id, like, like, like, like, like).all();
   } else {
     result = await env.DB.prepare(
-      "SELECT id, license, item_name, reference, sticker, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
+      "SELECT id, license, item_name, reference, sticker, stickers_json, search_query, confidence, notes, created_at, updated_at FROM collection_items WHERE user_id = ? ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
     ).bind(user.id).all();
   }
   const items = (result.results || []).map(row => {
