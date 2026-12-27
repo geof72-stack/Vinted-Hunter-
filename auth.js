@@ -11,6 +11,13 @@
     #cotepopAuthGate input{width:100%;padding:14px;border-radius:11px;border:1px solid #3a4b64;background:#0b1424;color:white;font-size:16px}
     #cotepopAuthGate button{width:100%;margin-top:18px;padding:14px;border:0;border-radius:11px;background:#22d3ee;color:#082032;font-size:15px;font-weight:800}
     #cotepopAuthMessage{margin-top:14px;color:#fca5a5;font-size:13px;overflow-wrap:anywhere}
+    #cotepopAuthGate .cotepop-donate{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;margin:14px 0 4px;padding:12px 16px;border:1px solid #d99a25;border-radius:12px;background:linear-gradient(180deg,#ffe29a 0%,#f6bd4b 100%);color:#142b59;text-decoration:none;font-size:15px;font-weight:800;box-shadow:0 2px 0 rgba(150,94,15,.2)}
+    #cotepopAuthGate .cotepop-donate .donate-label{font-size:13px;font-weight:900;letter-spacing:.3px;text-transform:uppercase}
+    #cotepopAuthGate .cotepop-donate .paypal-word{font-size:19px;font-style:italic;font-weight:900;letter-spacing:-.7px}
+    #cotepopAuthGate .cotepop-donate .paypal-word span:first-child{color:#173b83}
+    #cotepopAuthGate .cotepop-donate .paypal-word span:last-child{color:#0879bd}
+    #cotepopAuthGate .cotepop-donate:hover{filter:brightness(1.04)}
+    #cotepopAuthGate .cotepop-donate:focus-visible{outline:3px solid #38bdf8;outline-offset:3px}
     #cotepopAuthGate .cotepop-login-brand{margin:18px auto 0;text-align:center}
     #cotepopAuthGate .cotepop-admin-link{display:inline-block;margin-top:14px;color:#8292a8;font-size:12px;text-decoration:none;opacity:.8}
     #cotepopAuthGate .cotepop-admin-link:hover{color:#cbd5e1;text-decoration:underline;opacity:1}
@@ -23,7 +30,7 @@
 
   const gate = document.createElement("section");
   gate.id = "cotepopAuthGate";
-  gate.innerHTML = '<h1>CotePop</h1><p>Connecte-toi pour accéder à tes recherches et à tes cotes.</p><form id="cotepopLoginForm"><label for="cotepopUsername">Identifiant</label><input id="cotepopUsername" name="username" autocomplete="username" required><label for="cotepopPassword">Mot de passe</label><input id="cotepopPassword" name="password" type="password" autocomplete="current-password" required><button type="submit">Se connecter</button></form><div id="cotepopAuthMessage" role="status" aria-live="polite"></div><div class="cotepop-login-brand"><img src="icons/cotepop-brand.png" alt="Logo CotePop"><div>© Geof_72</div></div>\n    <div style="text-align:center"><a class="cotepop-admin-link" href="https://cotepop-auth.geoffray72-belliot.workers.dev/admin" target="_blank" rel="noopener noreferrer">Administration</a></div>';
+  gate.innerHTML = '<h1>CotePop</h1><p>Connecte-toi pour accéder à tes recherches et à tes cotes.</p><form id="cotepopLoginForm"><label for="cotepopUsername">Identifiant</label><input id="cotepopUsername" name="username" autocomplete="username" required><label for="cotepopPassword">Mot de passe</label><input id="cotepopPassword" name="password" type="password" autocomplete="current-password" required><button type="submit">Se connecter</button></form><a class="cotepop-donate" href="https://www.paypal.me/belliotgeoffray" target="_blank" rel="noopener noreferrer" aria-label="Faire un don à CotePop avec PayPal"><span class="donate-label">Donate</span><span class="paypal-word"><span>Pay</span><span>Pal</span></span></a><div id="cotepopAuthMessage" role="status" aria-live="polite"></div><div class="cotepop-login-brand"><img src="icons/cotepop-brand.png" alt="Logo CotePop"><div>© Geof_72</div></div>\n    <div style="text-align:center"><a class="cotepop-admin-link" href="https://cotepop-auth.geoffray72-belliot.workers.dev/admin" target="_blank" rel="noopener noreferrer">Administration</a></div>';
   document.body.insertBefore(gate, document.querySelector("main.app"));
 
   const form = gate.querySelector("#cotepopLoginForm");
