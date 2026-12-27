@@ -364,7 +364,7 @@ async function clearHistory(env, origin, user) {
 }
 
 function normalizeCollectionStickers(values, legacySticker = "") {
-  const source = Array.isArray(values) ? values : (legacySticker ? [legacySticker] : []);
+  const source = Array.isArray(values) && values.length ? values : (legacySticker ? [legacySticker] : []);
   const seen = new Set(), result = [];
   for (const value of source) {
     const item = typeof value === "string" ? { keyword: value } : (value && typeof value === "object" ? value : null);
