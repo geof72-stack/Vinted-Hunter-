@@ -1340,14 +1340,14 @@ async function loadCollection(options = {}) {
           renderCollectionQuoteCache(task.item.quote_cache, task.output);
         } else if (task.item.quote_cache && Number.isFinite(Number(task.item.quote_cache.average))) {
           renderCollectionQuoteCache(task.item.quote_cache, task.output);
-        } else {
+        } else if (!task.output.querySelector(".collection-quote-diagnostic")) {
           task.output.textContent = "Cote moyenne indisponible";
         }
       } catch (error) {
         if (task.item.quote_cache && Number.isFinite(Number(task.item.quote_cache.average))) {
           renderCollectionQuoteCache(task.item.quote_cache, task.output);
-        } else {
-          task.output.textContent = "Cote moyenne indisponible";
+        } else if (!task.output.querySelector(".collection-quote-diagnostic")) {
+          task.output.textContent = "Cote moyenne indisponible : " + (error?.message || "erreur inconnue");
         }
       }
       completed++;
