@@ -246,6 +246,62 @@ async function login(request, env, headers) {
 }
 
 // Synchronise le nombre de recherches enregistrées pour l'utilisateur connecté.
+async function savePushSubscription(request, env, headers) {
+  const user = await authenticate(request, env);
+  if (!user) return json({ error: "Session invalide ou expirée." }, 401, headers);
+
+  const body = await readJson(request);
+  const subscription = body && body.subscription;
+  const endpoint = String(subscription && subscription.endpoint || "");
+  const keys = subscription && subscription.keys;
+  if (!endpoint || endpoint.length > 2048 || !keys ||
+      typeof keys.p256dh !== "string" || typeof keys.auth !== "string") {
+    return json({ error: "Abonnement aux notifications invalide." }, 400, headers);
+  }
+  let parsed;
+  try {
+    parsed = new URL(endpoint);
+    if (parsed.protocol !== "https:") throw new Error("https required");
+  } catch (_) {
+    return json({ error: "Adresse de notification invalide." }, 400, headers);
+  }
+
+  const serialized = JSON.stringify(subscription);
+  if (serialized.length > 6000) return json({ error: "Abonnement trop volumineux." }, 400, headers);
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(`
+    INSERT INTO cotepop_push_subscriptions
+      (id, user_id, endpoint, subscription_json, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(endpoint) DO UPDATE SET
+      user_id = excluded.user_id,
+      subscription_json = excluded.subscription_json,
+      updated_at = excluded.updated_at
+  `).bind(randomId(), user.id, endpoint, serialized, now, now).run();
+
+  return json({ success: true }, 200, headers);
+}
+
+async function deletePushSubscription(request, env, headers) {
+  const user = await authenticate(request, env);
+  if (!user) return json({ error: "Session invalide ou expirée." }, 401, headers);
+  const body = await readJson(request);
+  const endpoint = String(body && body.endpoint || "");
+  if (!endpoint || endpoint.length > 2048) {
+    return json({ error: "Abonnement invalide." }, 400, headers);
+  }
+  await env.DB.prepare(
+    "DELETE FROM cotepop_push_subscriptions WHERE user_id = ? AND endpoint = ?"
+  ).bind(user.id, endpoint).run();
+  return json({ success: true }, 200, headers);
+}
+
+async function getPushConfig(request, env, headers) {
+  const user = await authenticate(request, env);
+  if (!user) return json({ error: "Session invalide ou expirée." }, 401, headers);
+  return json({ publicKey: env.VAPID_PUBLIC_KEY || null }, 200, headers);
+}
+
 async function saveActiveSearches(request, env, headers) {
   const user = await authenticate(request, env);
   if (!user) return json({ error: "Session invalide ou expirée." }, 401, headers);
@@ -830,6 +886,18 @@ async function handle(request, env) {
 
   if (path === "/searches" && method === "POST") {
     return saveActiveSearches(request, env, headers);
+  }
+
+  if (path === "/push-config" && method === "GET") {
+    return getPushConfig(request, env, headers);
+  }
+
+  if (path === "/push-subscription" && method === "POST") {
+    return savePushSubscription(request, env, headers);
+  }
+
+  if (path === "/push-subscription" && method === "DELETE") {
+    return deletePushSubscription(request, env, headers);
   }
 
   if (path === "/me" && method === "GET") {
