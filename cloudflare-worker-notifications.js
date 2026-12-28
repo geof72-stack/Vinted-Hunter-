@@ -290,7 +290,8 @@ async function runScheduled(env) {
     let item;
     try { item = JSON.parse(row.payload_json); } catch (_) { continue; }
     if (!item.enabled) continue;
-    for (const provider of ["vinted","ebay","leboncoin","whatnot"]) {
+    // Whatnot notifications are temporarily paused at the user's request. Keep the search function for later reactivation.
+    for (const provider of ["vinted","ebay","leboncoin"]) {
       const query = queryFor(item, provider);
       if (!query) continue;
       const descriptor = { provider, query:normalize(query), minPrice:Number(item.minPrice)||0, maxPrice:Number(item.maxPrice)||0, brands:provider==="vinted"?DEFAULT_BRANDS:[], excluded:item.excluded||[] };
