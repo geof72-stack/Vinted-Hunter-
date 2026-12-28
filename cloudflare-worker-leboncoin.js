@@ -718,61 +718,176 @@ export default {
     }
 
     // ==========================================
-    // LEBONCOIN : API.SH UNIQUEMENT
+    // LEBONCOIN : API.SH PRIORITAIRE + REEFAPI SECOURS
     // ==========================================
 
-    if (!env.APISH_API_KEY) {
-      return json({
-        error: "Clé API.SH absente : configure le secret APISH_API_KEY dans Cloudflare."
-      }, 503, origin);
+    let apishError = null;
+
+    // 1. API.SH reste le fournisseur prioritaire.
+    if (env.APISH_API_KEY) {
+      try {
+        const apiUrl = new URL(
+          "https://api.api.sh/leboncoin/v1/search"
+        );
+
+        apiUrl.searchParams.set("q", q);
+        apiUrl.searchParams.set("sort", "relevance");
+        apiUrl.searchParams.set("page", "1");
+        apiUrl.searchParams.set("raw", "0");
+
+        const upstream = await fetch(apiUrl.toString(), {
+          headers: {
+            "x-api-key": env.APISH_API_KEY,
+            "Accept": "application/json"
+          },
+          signal: AbortSignal.timeout(30000)
+        });
+
+        const bodyText = await upstream.text();
+        let body;
+
+        try {
+          body = JSON.parse(bodyText);
+        } catch {
+          body = { error: bodyText.slice(0, 500) };
+        }
+
+        if (!upstream.ok || body?.success === false) {
+          apishError =
+            body?.error?.message ||
+            body?.error ||
+            body?.message ||
+            `HTTP ${upstream.status}`;
+        } else {
+          const ads = Array.isArray(body.ads) ? body.ads : [];
+
+          const filteredAds = ads
+            .filter(ad => {
+              if (
+                String(ad.status || "active").toLowerCase() !== "active"
+              ) {
+                return false;
+              }
+
+              return !hasExcludedCondition(
+                ad.title,
+                ad.body,
+                ad.description
+              );
+            })
+            .map(ad => ({
+              id: ad.id,
+              title: ad.title || "Annonce Leboncoin",
+              description: ad.body || ad.description || "",
+              price: Number(
+                ad.price ??
+                (
+                  ad.price_cents != null
+                    ? ad.price_cents / 100
+                    : NaN
+                )
+              ),
+              currency: String(ad.currency || "EUR").toUpperCase(),
+              url: ad.url || "",
+              city: ad.city || "",
+              published_at: ad.published_at || "",
+              status: ad.status || "active"
+            }))
+            .filter(ad =>
+              Number.isFinite(ad.price) &&
+              ad.price > 0
+            );
+
+          return json({
+            query: body.query || q,
+            total: filteredAds.length,
+            raw_count: ads.length,
+            excluded_count: ads.length - filteredAds.length,
+            page: Number(body.page || 1),
+            next_page: body.next_page ?? null,
+            credits_used: body.credits_used ?? null,
+            cached: body.cached ?? null,
+            excluded_terms: EXCLUDED_TERMS,
+            ads: filteredAds,
+            provider: "apish",
+            fallback_used: false
+          }, 200, origin);
+        }
+      } catch (error) {
+        apishError = error?.message || String(error);
+      }
+    } else {
+      apishError = "Clé APISH_API_KEY absente dans Cloudflare.";
     }
 
-    const apiUrl = new URL(
-      "https://api.api.sh/leboncoin/v1/search"
-    );
-
-    apiUrl.searchParams.set("q", q);
-    apiUrl.searchParams.set("sort", "relevance");
-    apiUrl.searchParams.set("page", "1");
-    apiUrl.searchParams.set("raw", "0");
+    // 2. API.SH est indisponible (crédits épuisés, erreur HTTP ou réseau) :
+    //    bascule automatique vers ReefAPI.
+    if (!env.REEFAPI_API_KEY) {
+      return json({
+        error: "API.SH et ReefAPI sont indisponibles.",
+        apish_error: apishError,
+        reefapi_error: "Clé REEFAPI_API_KEY absente dans Cloudflare."
+      }, 502, origin);
+    }
 
     try {
-      const upstream = await fetch(apiUrl.toString(), {
-        headers: {
-          "x-api-key": env.APISH_API_KEY,
-          "Accept": "application/json"
-        },
-        signal: AbortSignal.timeout(30000)
-      });
+      const reefResponse = await fetch(
+        "https://api.reefapi.com/leboncoin/v1/search",
+        {
+          method: "POST",
+          headers: {
+            "x-api-key": env.REEFAPI_API_KEY,
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+          },
+          body: JSON.stringify({
+            query: q,
+            sort: "relevance",
+            page: 1,
+            limit: 100,
+            include_sponsored: false,
+            include_pii: false
+          }),
+          signal: AbortSignal.timeout(60000)
+        }
+      );
 
-      const bodyText = await upstream.text();
-
-      let body;
+      const reefText = await reefResponse.text();
+      let reefBody;
 
       try {
-        body = JSON.parse(bodyText);
+        reefBody = JSON.parse(reefText);
       } catch {
-        body = { error: bodyText.slice(0, 500) };
+        reefBody = { error: reefText.slice(0, 500) };
       }
 
-      if (!upstream.ok || body?.success === false) {
-        const details =
-          body?.error ||
-          body?.message ||
-          `HTTP ${upstream.status}`;
+      if (
+        !reefResponse.ok ||
+        reefBody?.ok === false ||
+        reefBody?.success === false ||
+        reefBody?.error
+      ) {
+        const reefError =
+          reefBody?.error?.message ||
+          reefBody?.error ||
+          reefBody?.message ||
+          `HTTP ${reefResponse.status}`;
 
         return json({
-          error: "Erreur du fournisseur Leboncoin",
-          details,
-          upstreamStatus: upstream.status
-        }, upstream.ok ? 502 : upstream.status, origin);
+          error: "API.SH et ReefAPI sont indisponibles.",
+          apish_error: apishError,
+          reefapi_error: reefError,
+          upstreamStatus: reefResponse.status
+        }, 502, origin);
       }
 
-      const ads = Array.isArray(body.ads)
-        ? body.ads
-        : [];
+      const reefAds = Array.isArray(reefBody?.data?.listings)
+        ? reefBody.data.listings
+        : Array.isArray(reefBody?.data?.results)
+          ? reefBody.data.results
+          : [];
 
-      const filteredAds = ads
+      const filteredAds = reefAds
         .filter(ad => {
           if (
             String(ad.status || "active").toLowerCase() !== "active"
@@ -782,49 +897,49 @@ export default {
 
           return !hasExcludedCondition(
             ad.title,
+            ad.description,
             ad.body,
-            ad.description
+            ad.condition
           );
         })
         .map(ad => ({
-          id: ad.id,
-          title: ad.title || "Annonce Leboncoin",
-          description: ad.body || ad.description || "",
-          price: Number(
-            ad.price ??
-            (
-              ad.price_cents != null
-                ? ad.price_cents / 100
-                : NaN
-            )
-          ),
-          url: ad.url || "",
-          city: ad.city || "",
-          published_at: ad.published_at || "",
+          id: ad.ad_id ?? ad.id ?? "",
+          title: ad.title || ad.subject || "Annonce Leboncoin",
+          description: ad.description || ad.body || "",
+          price: Number(ad.price),
+          currency: String(ad.currency || "EUR").toUpperCase(),
+          url: ad.url || ad.listing_url || "",
+          city: ad.location?.city || ad.city || "",
+          published_at: ad.published_at || ad.created_at || "",
           status: ad.status || "active"
         }))
         .filter(ad =>
+          ad.id !== "" &&
           Number.isFinite(ad.price) &&
           ad.price > 0
         );
 
       return json({
-        query: body.query || q,
+        query: q,
         total: filteredAds.length,
-        raw_count: ads.length,
-        excluded_count: ads.length - filteredAds.length,
-        page: Number(body.page || 1),
-        next_page: body.next_page ?? null,
-        credits_used: body.credits_used ?? null,
-        cached: body.cached ?? null,
+        raw_count: reefAds.length,
+        excluded_count: reefAds.length - filteredAds.length,
+        page: Number(reefBody?.data?.page || 1),
+        next_page: reefBody?.data?.next_page_token ?? null,
+        credits_used: reefBody?.meta?.credits_used ?? null,
+        cached: reefBody?.meta?.cache_hit ?? null,
         excluded_terms: EXCLUDED_TERMS,
-        ads: filteredAds
+        ads: filteredAds,
+        provider: "reefapi",
+        fallback_used: true,
+        apish_error: apishError
       }, 200, origin);
 
     } catch (error) {
       return json({
-        error: "Impossible de joindre API.SH",
-        details: error?.message || String(error)
+        error: "API.SH et ReefAPI sont indisponibles.",
+        apish_error: apishError,
+        reefapi_error: error?.message || String(error)
       }, 502, origin);
     }
   }
