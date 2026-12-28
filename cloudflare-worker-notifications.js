@@ -282,10 +282,11 @@ async function processGroup(env, group, stats) {
   let newCount = 0;
   for (const listing of listings) {
     const listingKey = await hash(key + "|" + listing.id);
-    const exists = await env.DB.prepare("SELECT listing_key FROM cotepop_notification_seen WHERE listing_key=?").bind(listingKey).first();
-    if (exists) continue;
-    await env.DB.prepare("INSERT OR IGNORE INTO cotepop_notification_seen (listing_key,search_key,listing_id,created_at) VALUES (?,?,?,?)")
+    // One D1 write replaces the previous SELECT + INSERT pair.
+    // D1 reports changes=1 only when this listing was newly inserted.
+    const inserted = await env.DB.prepare("INSERT OR IGNORE INTO cotepop_notification_seen (listing_key,search_key,listing_id,created_at) VALUES (?,?,?,?)")
       .bind(listingKey,key,String(listing.id),now).run();
+    if (!(inserted.meta?.changes > 0)) continue;
     if (state) {
       await deliverListing(env,subscribers,listing,key,query);
       newCount++;
