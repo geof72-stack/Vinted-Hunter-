@@ -114,6 +114,21 @@
       }
     });
 
+    // Au rechargement, refléter l'abonnement Push déjà présent sur cet appareil.
+    // Le libellé ne doit pas revenir à "Activer" si l'abonnement existe déjà.
+    (async () => {
+      try {
+        if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+        const registration = await navigator.serviceWorker.ready;
+        const existingSubscription = await registration.pushManager.getSubscription();
+        if (existingSubscription && Notification.permission === "granted") {
+          notificationButton.textContent = "Notifications activées";
+        }
+      } catch (error) {
+        console.warn("CotePop: vérification de l'abonnement aux notifications impossible.", error);
+      }
+    })();
+
     const logout = document.createElement("button");
     logout.type = "button";
     logout.textContent = "Déconnexion";
