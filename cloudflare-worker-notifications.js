@@ -140,8 +140,20 @@ async function searchEbay(q, item, env) {
 }
 async function getJson(url, options = {}) {
   const response = await fetch(url, { ...options, signal: AbortSignal.timeout(45000) });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok || body.error) throw new Error(body.details || body.error || "HTTP " + response.status);
+  const raw = await response.text();
+  let body = {};
+  try { body = raw ? JSON.parse(raw) : {}; } catch (_) {
+    body = {};
+  }
+  if (!response.ok || body.error) {
+    const reason = body.details || body.error || ("HTTP " + response.status);
+    throw new Error(
+      reason +
+      " | URL: " + String(url) +
+      " | HTTP: " + response.status +
+      " | Réponse: " + raw.slice(0, 500)
+    );
+  }
   return body;
 }
 async function searchVinted(q, item, env) {
