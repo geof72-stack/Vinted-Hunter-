@@ -138,8 +138,13 @@ async function searchEbay(q, item, env) {
   }
   return results;
 }
-async function getJson(url, options = {}) {
-  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(45000) });
+async function getJson(url, options = {}, env) {
+  const request = new Request(url, { ...options, signal: AbortSignal.timeout(45000) });
+  // Prefer the Cloudflare Service Binding to reach cotepop-leboncoin internally.
+  // Keep public fetch as a fallback until the binding is configured.
+  const response = env?.MARKET_WORKER
+    ? await env.MARKET_WORKER.fetch(request)
+    : await fetch(request);
   const raw = await response.text();
   let body = {};
   try { body = raw ? JSON.parse(raw) : {}; } catch (_) {
@@ -160,7 +165,7 @@ async function searchVinted(q, item, env) {
   const url = new URL((env.MARKET_WORKER_URL || "https://cotepop-leboncoin.geoffray72-belliot.workers.dev") + "/vinted-search");
   url.searchParams.set("q", q);
   url.searchParams.set("brand_ids", DEFAULT_BRANDS.join(","));
-  const body = await getJson(url, { headers: { Accept: "application/json" } });
+  const body = await getJson(url, { headers: { Accept: "application/json" } }, env);
   return (body.items || []).filter(x => matches(x.title,q) && !isExcluded(x) && !hasCustomExcluded(item,x) && inPriceRange(item,x))
     .map(x => ({ id:String(x.id || x.url), title:x.title, price:Number(x.price), currency:x.currency || "EUR", url:x.url, image:x.image || "", platform:"Vinted", market:"FR" }))
     .filter(x => x.id);
@@ -168,7 +173,7 @@ async function searchVinted(q, item, env) {
 async function searchLeboncoin(q, item, env) {
   const url = new URL((env.MARKET_WORKER_URL || "https://cotepop-leboncoin.geoffray72-belliot.workers.dev") + "/search");
   url.searchParams.set("q", q);
-  const body = await getJson(url, { headers: { Accept: "application/json" } });
+  const body = await getJson(url, { headers: { Accept: "application/json" } }, env);
   return (body.ads || []).filter(x => matches(x.title,q) && !isExcluded(x) && !hasCustomExcluded(item,x) && inPriceRange(item,x))
     .map(x => ({ id:String(x.id || x.url), title:x.title, price:Number(x.price), currency:"EUR", url:x.url, image:"", platform:"Leboncoin", market:"FR" }))
     .filter(x => x.id);
@@ -178,7 +183,7 @@ async function searchWhatnot(q, item, env) {
   url.searchParams.set("q", q);
   if (item.minPrice > 0) url.searchParams.set("min_price", String(item.minPrice));
   if (item.maxPrice > 0) url.searchParams.set("max_price", String(item.maxPrice));
-  const body = await getJson(url, { headers: { Accept: "application/json" } });
+  const body = await getJson(url, { headers: { Accept: "application/json" } }, env);
   return (body.listings || []).filter(x => matches(x.title,q) && !isExcluded(x) && inPriceRange(item,x))
     .map(x => ({ id:String(x.id), title:x.title, price:Number(x.price), currency:x.currency || "USD", url:x.url, image:x.image || "", platform:"Whatnot", market:"GLOBAL" }))
     .filter(x => x.id);
