@@ -46,6 +46,11 @@ function matchesEbay(title, query) {
   const available = new Set(words(title));
   return required.every(word => available.has(word));
 }
+// Notifications eBay: accept only listings whose title explicitly identifies Funko.
+// This filter is intentionally limited to the notifications Worker; the Cotes tab is untouched.
+function isFunkoPopListing(title) {
+  return words(title).includes("funko");
+}
 function hasCustomExcluded(item, listing) {
   const excluded = (item.excluded || []).flatMap(words);
   const titleWords = new Set(words([listing.title, listing.description, listing.condition].filter(Boolean).join(" ")));
@@ -128,7 +133,7 @@ async function searchEbay(q, item, env) {
         platform: "eBay",
         market
       };
-      if (listing.id && matchesEbay(listing.title, q) && !isExcluded(listing) && !hasCustomExcluded(item, listing) && inPriceRange(item, listing)) results.push(listing);
+      if (listing.id && isFunkoPopListing(listing.title) && matchesEbay(listing.title, q) && !isExcluded(listing) && !hasCustomExcluded(item, listing) && inPriceRange(item, listing)) results.push(listing);
     }
   }
   return results;
