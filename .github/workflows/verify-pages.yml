@@ -1,0 +1,40 @@
+name: Vérification automatique de publication CotePop
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-pages:
+    name: Vérifier le site publié
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code du commit
+        uses: actions/checkout@v4
+
+      - name: Attendre et vérifier la publication GitHub Pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SITE_URL="https://geof72-stack.github.io/Vinted-Hunter-/"
+          mkdir -p /tmp/cotepop-published
+
+          for attempt in $(seq 1 36); do
+            echo "Vérification $attempt/36..."
+            if curl --fail --silent --show-error --location "${SITE_URL}?verify=${GITHUB_SHA}" -o /tmp/cotepop-published/index.html 2>/dev/null               && curl --fail --silent --show-error --location "${SITE_URL}styles.css?verify=${GITHUB_SHA}" -o /tmp/cotepop-published/styles.css 2>/dev/null               && curl --fail --silent --show-error --location "${SITE_URL}auth.js?verify=${GITHUB_SHA}" -o /tmp/cotepop-published/auth.js 2>/dev/null; then
+
+              if cmp -s index.html /tmp/cotepop-published/index.html                 && cmp -s styles.css /tmp/cotepop-published/styles.css                 && cmp -s auth.js /tmp/cotepop-published/auth.js; then
+                echo "OK : GitHub Pages sert exactement index.html, styles.css et auth.js du commit ${GITHUB_SHA}."
+                exit 0
+              fi
+            fi
+            sleep 10
+          done
+
+          echo "::error::Publication non confirmée après 6 minutes. Le site publié ne correspond pas encore aux fichiers du commit."
+          exit 1
