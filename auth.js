@@ -166,7 +166,13 @@
       sessionStorage.removeItem(TOKEN_KEY);
       location.reload();
     });
-    bar.append(label, notificationButton, logout);
+    const accountActions = document.createElement("div");
+    accountActions.style.setProperty("display", "flex", "important");
+    accountActions.style.setProperty("align-items", "center", "important");
+    accountActions.style.setProperty("gap", "10px", "important");
+    accountActions.style.setProperty("flex-wrap", "wrap", "important");
+    accountActions.append(notificationButton, logout);
+    bar.append(label, accountActions);
     const app = document.querySelector("main.app");
     app.insertBefore(bar, app.firstChild);
     document.dispatchEvent(new CustomEvent("cotepop-auth-ready", { detail: { user } }));
