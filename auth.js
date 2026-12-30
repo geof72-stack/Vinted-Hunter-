@@ -23,7 +23,7 @@
     #cotepopAuthGate .cotepop-admin-link:hover{color:#cbd5e1;text-decoration:underline;opacity:1}
     #cotepopAuthGate .cotepop-login-brand img{display:block;width:145px;max-width:62%;height:auto;object-fit:contain;margin:0 auto 7px;filter:drop-shadow(0 0 12px rgba(139,92,246,.28))}
     #cotepopAuthGate .cotepop-login-brand div{font-size:12px;letter-spacing:.5px;color:#8292a8}
-    #cotepopAccountBar{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;margin:0 0 14px;color:#cbd5e1;font-size:12px}
+    #cotepopAccountBar{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:10px 12px;margin:0 0 14px;color:#cbd5e1;font-size:12px}#cotepopAccountBar>span{flex:0 0 100%}
     #cotepopAccountBar button{width:auto;margin:0;border:0;border-radius:9px;padding:9px 16px;background:#dc2626;color:#fff;font-weight:700}
   `;
   document.head.appendChild(style);
@@ -49,14 +49,16 @@
     // Styles inline prioritaires pour éviter toute règle CSS globale qui remettrait
     // le bouton sur la même ligne que l'identifiant.
     bar.style.setProperty("display", "flex", "important");
-    bar.style.setProperty("flex-direction", "column", "important");
-    bar.style.setProperty("align-items", "flex-start", "important");
+    bar.style.setProperty("flex-direction", "row", "important");
+    bar.style.setProperty("flex-wrap", "wrap", "important");
+    bar.style.setProperty("align-items", "center", "important");
     bar.style.setProperty("justify-content", "flex-start", "important");
-    bar.style.setProperty("gap", "10px", "important");
+    bar.style.setProperty("gap", "10px 12px", "important");
     bar.style.setProperty("width", "100%", "important");
     bar.style.setProperty("margin", "0 0 16px", "important");
     const label = document.createElement("span");
     label.style.setProperty("display", "block", "important");
+    label.style.setProperty("flex", "0 0 100%", "important");
     label.textContent = "Connecté : " + user.username;
     const notificationButton = document.createElement("button");
     notificationButton.type = "button";
