@@ -31,9 +31,14 @@
   const gate = document.createElement("section");
   gate.id = "cotepopAuthGate";
   gate.innerHTML = '<h1>CotePop</h1><p>Connecte-toi pour accéder à tes recherches, tes cotes et le suivi de ta collection.</p><form id="cotepopLoginForm" autocomplete="off"><label for="cotepopUsername">Identifiant</label><input id="cotepopUsername" name="cotepop_account" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required><label for="cotepopPassword">Mot de passe</label><input id="cotepopPassword" name="cotepop_secret" type="password" autocomplete="off" required><button type="submit">Se connecter</button></form><a class="cotepop-donate" href="https://www.paypal.me/belliotgeoffray" target="_blank" rel="noopener noreferrer" aria-label="Faire un don à CotePop avec PayPal"><span class="donate-label">Donate</span><span class="paypal-word"><span>Pay</span><span>Pal</span></span></a><div id="cotepopAuthMessage" role="status" aria-live="polite"></div><div class="cotepop-login-brand"><img src="icons/cotepop-brand.png" alt="Logo CotePop"><div>© Geof_72</div></div>\n    <div style="text-align:center"><a class="cotepop-admin-link" href="https://cotepop-auth.geoffray72-belliot.workers.dev/admin" target="_blank" rel="noopener noreferrer">Administration</a></div>';
-  document.body.insertBefore(gate, document.querySelector("main.app"));
+  // Le formulaire avec champ mot de passe n'est ajouté au DOM que si une connexion
+  // est réellement nécessaire. Cela évite que Safari associe les champs de l'application
+  // aux identifiants github.io enregistrés pendant une session déjà authentifiée.
 
   const form = gate.querySelector("#cotepopLoginForm");
+  function showLoginGate() {
+    if (!gate.isConnected) document.body.insertBefore(gate, document.querySelector("main.app"));
+  }
   const message = gate.querySelector("#cotepopAuthMessage");
   let ready = false;
 
@@ -260,12 +265,16 @@
 
   (async () => {
     const token = sessionStorage.getItem(TOKEN_KEY);
-    if (!token) return;
+    if (!token) {
+      showLoginGate();
+      return;
+    }
     try {
       const user = await getMe(token);
       revealApp(user);
     } catch (_) {
       sessionStorage.removeItem(TOKEN_KEY);
+      showLoginGate();
     }
   })();
 })();
