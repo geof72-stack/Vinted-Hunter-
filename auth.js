@@ -129,6 +129,19 @@
         const registration = await navigator.serviceWorker.ready;
         const existingSubscription = await registration.pushManager.getSubscription();
         if (existingSubscription && Notification.permission === "granted") {
+          // L'abonnement local est conservé à la déconnexion. Après reconnexion,
+          // on le rattache automatiquement au compte actuellement connecté.
+          const token = localStorage.getItem(TOKEN_KEY);
+          const response = await fetch(AUTH_URL + "/push-subscription", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + token,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ subscription: existingSubscription.toJSON() })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || "Synchronisation des notifications impossible.");
           notificationButton.textContent = "Notifications activées";
         }
       } catch (error) {
@@ -150,6 +163,8 @@
     logout.style.setProperty("font-weight", "700", "important");
     logout.addEventListener("click", async () => {
       const token = localStorage.getItem(TOKEN_KEY);
+      // Retirer l'abonnement du compte déconnecté côté serveur, mais conserver
+      // l'abonnement Push local sur l'appareil pour le rattacher à la prochaine connexion.
       try {
         const registration = await navigator.serviceWorker.ready;
         const subscription = await registration.pushManager.getSubscription();
@@ -159,7 +174,6 @@
             headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
             body: JSON.stringify({ endpoint: subscription.endpoint })
           });
-          await subscription.unsubscribe();
         }
       } catch (_) {}
       try {
