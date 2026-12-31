@@ -1452,7 +1452,45 @@ async function loadCollection(options = {}) {
           document.getElementById("collectionLicenseCurrent").textContent = "Licence actuelle : " + (currentLicense || "Non renseignée");
           document.getElementById("collectionLicenseDialog").showModal();
         });
-        actions.append(edit, changeLicense, remove);
+        const refreshOne = document.createElement("button");
+        refreshOne.type = "button";
+        refreshOne.className = "collection-refresh-one";
+        refreshOne.textContent = "↻ Rafraîchir cote";
+        refreshOne.addEventListener("click", async () => {
+          refreshOne.disabled = true;
+          refreshOne.textContent = "Rafraîchissement…";
+          collectionStatus.textContent = "Rafraîchissement de la cote de " + (item.item_name || "cette Pop") + "…";
+          try {
+            const result = await calculateCollectionQuotes(item, quoteOutput);
+            if (!result || !Number.isFinite(Number(result.average))) {
+              throw new Error("Aucune cote moyenne exploitable n'a pu être calculée.");
+            }
+            const previousAverage = Number(item.quote_cache?.average);
+            const cache = {
+              average: Number(result.average),
+              quotes: result.quotes || [],
+              updated_at: Math.floor(Date.now() / 1000)
+            };
+            if (Number.isFinite(previousAverage)) {
+              cache.previous_average = previousAverage;
+              cache.trend = cache.average > previousAverage ? "up" : cache.average < previousAverage ? "down" : "same";
+            }
+            const saved = await saveCollectionQuoteCache(item, cache);
+            item.quote_cache = saved.quote_cache || cache;
+            renderCollectionQuoteCache(item.quote_cache, quoteOutput);
+            updateTotals();
+            collectionStatus.textContent = "Cote de " + (item.item_name || "la Pop") + " mise à jour. Les autres Pops n'ont pas été recalculées.";
+          } catch (error) {
+            if (item.quote_cache && Number.isFinite(Number(item.quote_cache.average))) {
+              renderCollectionQuoteCache(item.quote_cache, quoteOutput);
+            }
+            collectionStatus.textContent = "Rafraîchissement impossible pour " + (item.item_name || "cette Pop") + " : " + error.message;
+          } finally {
+            refreshOne.disabled = false;
+            refreshOne.textContent = "↻ Rafraîchir cote";
+          }
+        });
+        actions.append(edit, changeLicense, remove, refreshOne);
         info.append(title, details, quoteOutput, actions);
         card.append(image, info);
         cards.append(card);
