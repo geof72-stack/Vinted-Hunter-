@@ -311,3 +311,25 @@
 @media(min-width:700px){
   .main-tabs{left:50%;right:auto;width:min(680px,100%);transform:translateX(-50%);padding-left:16px;padding-right:16px;border:1px solid rgba(125,170,220,.2);border-bottom:0;border-radius:18px 18px 0 0}
 }
+
+
+/* Ajustements compacts demandés : logo et navigation basse */
+.brand-logo{
+  width:130px;
+  max-width:34vw;
+}
+.app{
+  padding-bottom:calc(92px + env(safe-area-inset-bottom)) !important;
+}
+.main-tabs{
+  padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+}
+.tab-btn{
+  min-height:50px;
+  padding:4px 2px;
+  gap:3px;
+  font-size:9px;
+}
+.tab-btn::before{
+  font-size:19px;
+}
