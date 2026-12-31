@@ -205,7 +205,7 @@
 .collection-item-info>strong{font-size:15px;overflow-wrap:anywhere}
 @media(max-width:390px){.collection-item{gap:8px;padding:9px}.collection-thumb{width:76px;height:94px;flex-basis:76px}.collection-photo-actions button{font-size:11px}}
 
-.main-tabs:has(#stickersTab[hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}
+.main-tabs:has(#stickersTab[hidden]){grid-template-columns:repeat(5,minmax(0,1fr))}
 
 .collection-quote-button{width:100%;margin-top:5px}
 .collection-quote-output{width:100%;min-width:0}
@@ -335,3 +335,32 @@
 .tab-btn::before{
   font-size:21px;
 }
+
+
+/* CotePop v2.3 — partage de collection en lecture seule */
+.tab-btn[data-tab="sharing"]::before{content:"♧"}
+.collection-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.collection-summary .muted{flex:1;min-width:100px}
+.collection-share-button{
+  border:0;border-radius:11px;padding:10px 14px;background:linear-gradient(135deg,#16a34a,#10b981);
+  color:#fff;font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer
+}
+.sharing-card,.sharing-list article,.shared-collection-view{
+  background:#121d30;border:1px solid #263a56;border-radius:16px;padding:15px;margin:12px 0
+}
+.sharing-card h3,.sharing-columns h3{margin:0 0 8px}
+.sharing-form{display:grid;gap:9px}
+.sharing-form input{width:100%;box-sizing:border-box}
+.sharing-form button{width:100%}
+.sharing-columns{display:grid;grid-template-columns:1fr;gap:10px;margin-top:18px}
+.sharing-list{display:grid;gap:8px}
+.sharing-list article{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0}
+.sharing-list article strong{overflow-wrap:anywhere}
+.sharing-list article small{display:block;color:#94a3b8;margin-top:3px}
+.sharing-list article button{flex:0 0 auto}
+.shared-collection-view{margin-top:20px}
+.shared-collection-item{display:flex;align-items:center;gap:12px;padding:10px;background:#0b1424;border:1px solid #26364d;border-radius:12px;margin:8px 0}
+.shared-collection-item img{width:76px;height:90px;object-fit:contain;border-radius:8px;background:#101a2b}
+.shared-collection-item p{margin:5px 0 0;color:#94a3b8;font-size:12px}
+.shared-readonly-note{color:#86efac;font-size:12px;font-weight:700}
+@media(min-width:600px){.sharing-columns{grid-template-columns:1fr 1fr}}
