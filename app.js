@@ -792,7 +792,30 @@ const sharedCollectionItems = document.getElementById("sharedCollectionItems");
 const collectionShareForm = document.getElementById("collectionShareForm");
 const collectionShareSubmit = document.getElementById("collectionShareSubmit");
 
+const collectionShareUsername = document.getElementById("collectionShareUsername");
+const collectionShareUserList = document.getElementById("collectionShareUserList");
+let shareableUsernamesLoaded = false;
+async function loadShareableUsernames() {
+  try {
+    const data = await collectionRequest("/shares/users");
+    const usernames = Array.isArray(data.users) ? data.users : [];
+    collectionShareUserList.innerHTML = "";
+    usernames.forEach(username => {
+      const option = document.createElement("option");
+      option.value = username;
+      collectionShareUserList.append(option);
+    });
+    shareableUsernamesLoaded = true;
+    collectionShareUsername.placeholder = usernames.length
+      ? usernames.length + " compte(s) CotePop disponible(s)"
+      : "Aucun autre compte actif";
+  } catch (error) {
+    collectionShareUsername.placeholder = "Saisis l'identifiant exact";
+    sharingStatus.textContent = "Liste des utilisateurs indisponible : " + error.message;
+  }
+}
 async function loadCollectionShares() {
+  if (!shareableUsernamesLoaded) await loadShareableUsernames();
   sharingStatus.textContent = "Chargement des partages…";
   outgoingShares.innerHTML = "";
   incomingShares.innerHTML = "";
