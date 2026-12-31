@@ -569,6 +569,92 @@ async function deleteCollectionItem(env, origin, user, id) {
   return json({ success: true }, 200, origin);
 }
 
+
+async function listCollectionShares(env, origin, user) {
+  const outgoing = await env.DB.prepare(
+    "SELECT s.id, s.created_at, u.username AS username FROM collection_shares s JOIN users u ON u.id = s.recipient_id WHERE s.owner_id = ? ORDER BY s.created_at DESC"
+  ).bind(user.id).all();
+  const incoming = await env.DB.prepare(
+    "SELECT s.id, s.created_at, u.username AS username FROM collection_shares s JOIN users u ON u.id = s.owner_id WHERE s.recipient_id = ? ORDER BY s.created_at DESC"
+  ).bind(user.id).all();
+  return json({ outgoing: outgoing.results || [], incoming: incoming.results || [] }, 200, origin);
+}
+async function createCollectionShare(request, env, origin, user) {
+  let body;
+  try { body = await request.json(); } catch { return errorResponse("Données de partage invalides.", 400, origin); }
+  const username = String(body.username || "").trim();
+  if (!/^[a-zA-Z0-9._-]{3,30}$/.test(username)) return errorResponse("Saisis un identifiant CotePop valide.", 400, origin);
+  const recipient = await env.DB.prepare(
+    "SELECT id, username FROM users WHERE username = ? COLLATE NOCASE AND active = 1 LIMIT 1"
+  ).bind(username).first();
+  if (!recipient) return errorResponse("Aucun utilisateur actif ne correspond à cet identifiant.", 404, origin);
+  if (String(recipient.id) === String(user.id)) return errorResponse("Tu ne peux pas partager ta collection avec toi-même.", 400, origin);
+  const existing = await env.DB.prepare(
+    "SELECT id FROM collection_shares WHERE owner_id = ? AND recipient_id = ? LIMIT 1"
+  ).bind(user.id, recipient.id).first();
+  if (existing) return json({ success: true, already_shared: true, share: { id: existing.id, username: recipient.username } }, 200, origin);
+  const id = uuid();
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    "INSERT INTO collection_shares (id, owner_id, recipient_id, created_at) VALUES (?, ?, ?, ?)"
+  ).bind(id, user.id, recipient.id, now).run();
+  return json({ success: true, share: { id, username: recipient.username, created_at: now } }, 201, origin);
+}
+async function revokeCollectionShare(env, origin, user, shareId) {
+  const result = await env.DB.prepare(
+    "DELETE FROM collection_shares WHERE id = ? AND owner_id = ?"
+  ).bind(shareId, user.id).run();
+  if (!result.meta?.changes) return errorResponse("Partage introuvable ou déjà révoqué.", 404, origin);
+  return json({ success: true }, 200, origin);
+}
+async function getSharedCollection(env, origin, user, shareId) {
+  const share = await env.DB.prepare(
+    "SELECT s.id, u.username AS owner_username FROM collection_shares s JOIN users u ON u.id = s.owner_id WHERE s.id = ? AND s.recipient_id = ? AND u.active = 1 LIMIT 1"
+  ).bind(shareId, user.id).first();
+  if (!share) return errorResponse("Ce partage n'existe plus ou ne t'est pas destiné.", 404, origin);
+  const result = await env.DB.prepare(
+    "SELECT id, license, item_name, reference, sticker, stickers_json, created_at, updated_at FROM collection_items WHERE user_id = ? ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
+  ).bind((await env.DB.prepare("SELECT owner_id FROM collection_shares WHERE id = ?").bind(shareId).first()).owner_id).all();
+  const items = (result.results || []).map(row => {
+    let stickers = [];
+    try { stickers = normalizeCollectionStickers(JSON.parse(row.stickers_json || "[]"), row.sticker || ""); }
+    catch { stickers = normalizeCollectionStickers([], row.sticker || ""); }
+    return { ...row, stickers };
+  });
+  return json({ owner_username: share.owner_username, items, permission: "read" }, 200, origin);
+}
+async function getSharedCollectionImage(env, origin, user, shareId, itemId) {
+  const share = await env.DB.prepare(
+    "SELECT owner_id FROM collection_shares WHERE id = ? AND recipient_id = ? LIMIT 1"
+  ).bind(shareId, user.id).first();
+  if (!share) return errorResponse("Accès à cette collection non autorisé.", 403, origin);
+  const row = await env.DB.prepare(
+    "SELECT image_key FROM collection_items WHERE id = ? AND user_id = ? LIMIT 1"
+  ).bind(itemId, share.owner_id).first();
+  if (!row) return errorResponse("Pop introuvable dans cette collection.", 404, origin);
+  const object = await env.STICKERS_BUCKET.get(row.image_key);
+  if (!object) return errorResponse("Photo introuvable.", 404, origin);
+  return new Response(object.body, { headers: {
+    "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
+    "Cache-Control": "private, no-store, max-age=0",
+    "X-Content-Type-Options": "nosniff",
+    ...corsHeaders(origin)
+  }});
+}
+async function collectionShareRoutes(request, env, origin, url, user) {
+  if (url.pathname === "/shares" && request.method === "GET") return listCollectionShares(env, origin, user);
+  if (url.pathname === "/shares" && request.method === "POST") return createCollectionShare(request, env, origin, user);
+  const sharedMatch = url.pathname.match(/^\/shares\/([^/]+)\/collection$/);
+  if (sharedMatch && request.method === "GET") return getSharedCollection(env, origin, user, decodeURIComponent(sharedMatch[1]));
+  const imageMatch = url.pathname.match(/^\/shares\/([^/]+)\/items\/([^/]+)\/image$/);
+  if (imageMatch && request.method === "GET") {
+    return getSharedCollectionImage(env, origin, user, decodeURIComponent(imageMatch[1]), decodeURIComponent(imageMatch[2]));
+  }
+  const revokeMatch = url.pathname.match(/^\/shares\/([^/]+)$/);
+  if (revokeMatch && request.method === "DELETE") return revokeCollectionShare(env, origin, user, decodeURIComponent(revokeMatch[1]));
+  return errorResponse("Route de partage introuvable.", 404, origin);
+}
+
 async function stickerRoutes(request, env, origin, url) {
   const auth = await verifyAdmin(request, env);
   if (auth.error) return errorResponse(auth.error, auth.status, origin);
@@ -684,6 +770,11 @@ export default {
         if (!url.pathname.endsWith("/image") && request.method === "PUT") return updateCollectionItem(request, env, origin, user, id);
         if (!url.pathname.endsWith("/image") && request.method === "DELETE") return deleteCollectionItem(env, origin, user, id);
         return errorResponse("Method not allowed", 405, origin);
+      }
+      if (url.pathname === "/shares" || url.pathname.startsWith("/shares/")) {
+        const user = await authenticate(request, env);
+        if (!user) return errorResponse("Session expirée. Reconnecte-toi à CotePop.", 401, origin);
+        return collectionShareRoutes(request, env, origin, url, user);
       }
       if (url.pathname === "/stickers" || url.pathname.startsWith("/stickers/")) {
         return stickerRoutes(request, env, origin, url);
