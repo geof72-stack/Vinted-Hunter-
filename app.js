@@ -1394,7 +1394,7 @@ async function loadCollection(options = {}) {
         const cache = item.quote_cache && typeof item.quote_cache === "object" ? item.quote_cache : null;
         if (cache && Number.isFinite(Number(cache.average))) renderCollectionQuoteCache(cache, quoteOutput);
         else quoteOutput.textContent = "Cote non encore calculee";
-        if (forceRefresh || !cache || !Number.isFinite(Number(cache.average))) {
+        if (forceRefresh) {
           quoteTasks.push({ item, output: quoteOutput, license: item.license || "Licence à identifier" });
         }
         const edit = document.createElement("button");
