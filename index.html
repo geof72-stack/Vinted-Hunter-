@@ -128,7 +128,7 @@
         <p class="muted">Saisis l'identifiant exact de la personne inscrite sur CotePop.</p>
         <form id="collectionShareForm" class="sharing-form">
           <label for="collectionShareUsername">Identifiant CotePop du destinataire</label>
-          <input id="collectionShareUsername" list="collectionShareUserList" maxlength="30" required autocomplete="off" placeholder="Choisir ou saisir un utilisateur"><datalist id="collectionShareUserList"></datalist>
+          <input id="collectionShareUsername" maxlength="30" required autocomplete="off" placeholder="Choisir ou saisir un utilisateur"><div id="collectionShareUserSuggestions" class="share-user-suggestions" hidden></div>
           <button type="submit" class="primary" id="collectionShareSubmit">Partager en lecture seule</button>
         </form>
         <p id="sharingStatus" class="field-help" role="status" aria-live="polite"></p>
@@ -229,7 +229,7 @@
     </form>
   </dialog>
   <script src="auth.js?v=20261231-account-init-fix"></script>
-  <script src="app.js?v=20261231-share-user-suggestions"></script>
+  <script src="app.js?v=20261231-visible-user-list"></script>
   <button type="button" id="scrollTopButton" class="scroll-top-button" aria-label="Remonter en haut" title="Remonter en haut">↑</button>
   <script>
     (() => {
