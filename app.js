@@ -52,6 +52,7 @@ function load() {
       keywords: normalizeSearchTerms(item.keywords),
       brands: Array.isArray(item.brands) ? item.brands.map(normalizeBrand).filter(b => b && b.id !== "191646" && b.name.toLocaleLowerCase("fr") !== "pokémon" && b.name.toLocaleLowerCase("fr") !== "pokemon") : [],
       minPrice: Number(item.minPrice) || 0,
+      noPrice: item.noPrice === true,
       excluded: Array.isArray(item.excluded) ? item.excluded : [],
       enabled: item.enabled !== false
     }));
@@ -157,6 +158,7 @@ function escapeHtml(value) {
 function euro(value) { return Number(value || 0).toLocaleString("fr-FR", {maximumFractionDigits: 2}); }
 function priceLabel(item) {
   const min = Number(item.minPrice) || 0, max = Number(item.maxPrice) || 0;
+  if (item.noPrice) return "Sans prix";
   if (min > 0 && max > 0) return `${euro(min)}–${euro(max)} €`;
   if (min > 0) return `≥ ${euro(min)} €`;
   return `≤ ${euro(max)} €`;
@@ -182,8 +184,8 @@ function ebayUrl(item) {
   url.searchParams.set("_nkw", marketplaceKeywords(item));
   url.searchParams.set("_sop", "10"); // Nouveautés en premier
   const min = Number(item.minPrice), max = Number(item.maxPrice);
-  if (Number.isFinite(min) && min > 0) url.searchParams.set("_udlo", String(min));
-  if (Number.isFinite(max) && max > 0) url.searchParams.set("_udhi", String(max));
+  if (!item.noPrice && Number.isFinite(min) && min > 0) url.searchParams.set("_udlo", String(min));
+  if (!item.noPrice && Number.isFinite(max) && max > 0) url.searchParams.set("_udhi", String(max));
   return url.toString();
 }
 function leboncoinUrl(item) {
@@ -192,7 +194,7 @@ function leboncoinUrl(item) {
   const query = marketplaceKeywords(item);
   if (query) url.searchParams.set("text", query);
   const min = Number(item.minPrice), max = Number(item.maxPrice);
-  if ((Number.isFinite(min) && min > 0) || (Number.isFinite(max) && max > 0)) {
+  if (!item.noPrice && ((Number.isFinite(min) && min > 0) || (Number.isFinite(max) && max > 0))) {
     url.searchParams.set("price", `${min > 0 ? min : ""}-${max > 0 ? max : ""}`);
   }
   // Leboncoin n'interprète pas correctement les espaces encodés en « + » dans certains cas.
@@ -217,7 +219,7 @@ function vintedUrl(item) {
   // Les deux marques Funko et Funko Pop sont toujours appliquées à Vinted,
   // sans afficher de cases à cocher dans le formulaire.
   const defaultBrandIds = VERIFIED_BRANDS.map(brand => brand.id);
-  return vintedQueryUrl(removeParentheticalInfo(itemSearchTerms(item)), Number(item.minPrice), Number(item.maxPrice), defaultBrandIds);
+  return vintedQueryUrl(removeParentheticalInfo(itemSearchTerms(item)), item.noPrice ? 0 : Number(item.minPrice), item.noPrice ? 0 : Number(item.maxPrice), defaultBrandIds);
 }
 function render() {
   const active = searches.filter(item => item.enabled);
@@ -234,7 +236,7 @@ function render() {
       <div class="card-top"><div class="card-main"><p class="card-title">${escapeHtml(item.keywords)}</p><span class="status ${item.enabled ? '' : 'off'}">${item.enabled ? '● ACTIVE' : '● EN PAUSE'}</span></div><div class="price">${priceLabel(item)}</div></div>
       ${(item.excluded || []).length ? `<div class="chips">${item.excluded.map(word => `<span class="chip">− ${escapeHtml(word)}</span>`).join('')}</div>` : '<p class="muted no-exclusions">Aucun mot exclu</p>'}
       <div class="card-actions platform-actions">
-        ${buildThreeVintedQueries(itemSearchTerms(item)).map((query, index) => `<a class="open-link vinted-link ${item.enabled ? "" : "disabled-link"}" href="${vintedQueryUrl(query, Number(item.minPrice), Number(item.maxPrice), VERIFIED_BRANDS.map(brand => brand.id))}" target="_blank" rel="noopener">Vinted ${index + 1} ↗</a>`).join("")}
+        ${buildThreeVintedQueries(itemSearchTerms(item)).map((query, index) => `<a class="open-link vinted-link ${item.enabled ? "" : "disabled-link"}" href="${vintedQueryUrl(query, item.noPrice ? 0 : Number(item.minPrice), item.noPrice ? 0 : Number(item.maxPrice), VERIFIED_BRANDS.map(brand => brand.id))}" target="_blank" rel="noopener">Vinted ${index + 1} ↗</a>`).join("")}
         <a class="open-link ebay-link ${item.enabled ? '' : 'disabled-link'}" href="${ebayUrl(item)}" target="_blank" rel="noopener">eBay ↗</a>
         <a class="open-link leboncoin-link ${item.enabled ? '' : 'disabled-link'}" href="${leboncoinUrl(item)}" target="_blank" rel="noopener">Leboncoin ↗</a>
         <button class="open-link whatnot-link" type="button" data-whatnot="${escapeHtml(item.id)}" ${item.enabled ? "" : "disabled"}>Whatnot ↗</button>
@@ -314,8 +316,8 @@ async function searchWhatnot(id, button) {
 
   try {
     const params = new URLSearchParams({ q: query });
-    const min = Number(item.minPrice) || 0;
-    const max = Number(item.maxPrice) || 0;
+    const min = item.noPrice ? 0 : (Number(item.minPrice) || 0);
+    const max = item.noPrice ? 0 : (Number(item.maxPrice) || 0);
     if (min > 0) params.set("min_price", String(min));
     if (max > 0) params.set("max_price", String(max));
 
@@ -386,8 +388,11 @@ function edit(id) {
   renderSearchStickerSelected();
   selectedBrands = (item.brands || []).map(normalizeBrand).filter(Boolean);
   renderBrandSelection();
-  document.getElementById("minPrice").value = item.minPrice || 0;
-  document.getElementById("maxPrice").value = item.maxPrice;
+  document.getElementById("minPrice").value = item.minPrice ?? 0;
+  document.getElementById("maxPrice").value = item.maxPrice ?? 30;
+  document.getElementById("noPrice").checked = item.noPrice === true;
+  document.getElementById("minPrice").disabled = item.noPrice === true;
+  document.getElementById("maxPrice").disabled = item.noPrice === true;
   document.getElementById("excluded").value = (item.excluded || []).join(", ");
   document.getElementById("enabled").checked = item.enabled;
   document.getElementById("deleteBtn").hidden = false;
@@ -401,6 +406,9 @@ document.getElementById("addBtn").addEventListener("click", () => {
   document.getElementById("searchId").value = "";
   document.getElementById("minPrice").value = "0";
   document.getElementById("maxPrice").value = "30";
+  document.getElementById("noPrice").checked = false;
+  document.getElementById("minPrice").disabled = false;
+  document.getElementById("maxPrice").disabled = false;
   document.getElementById("enabled").checked = true;
   document.getElementById("deleteBtn").hidden = true;
   editor.showModal();
@@ -414,17 +422,23 @@ document.querySelectorAll("#brandOptions input[type=checkbox]").forEach(box => b
 }));
 // Ne jamais réécrire la valeur du champ pendant la frappe : cela supprimait
 // l'espace final et empêchait l'utilisateur de séparer les mots au clavier.
+const noPriceInput = document.getElementById("noPrice");
+noPriceInput.addEventListener("change", () => {
+  document.getElementById("minPrice").disabled = noPriceInput.checked;
+  document.getElementById("maxPrice").disabled = noPriceInput.checked;
+});
 const searchKeywordsInput = document.getElementById("keywords");
 form.addEventListener("submit", event => {
   event.preventDefault();
   const id = document.getElementById("searchId").value;
-  const minPrice = Number(document.getElementById("minPrice").value) || 0;
-  const maxPrice = Number(document.getElementById("maxPrice").value);
-  if (maxPrice > 0 && minPrice > maxPrice) { alert("Le prix minimum ne peut pas dépasser le prix maximum."); return; }
+  const noPrice = document.getElementById("noPrice").checked;
+  const minPrice = noPrice ? 0 : (Number(document.getElementById("minPrice").value) || 0);
+  const maxPrice = noPrice ? 0 : Number(document.getElementById("maxPrice").value);
+  if (!noPrice && maxPrice > 0 && minPrice > maxPrice) { alert("Le prix minimum ne peut pas dépasser le prix maximum."); return; }
   const item = {
     id: id || crypto.randomUUID(), keywords: normalizeSearchTerms(document.getElementById("keywords").value),
     brands: selectedBrands.filter(b => b.id !== "191646" && b.name.toLocaleLowerCase("fr") !== "pokémon" && b.name.toLocaleLowerCase("fr") !== "pokemon").map(b => ({name:b.name, id:b.id})),
-    stickers: selectedSearchStickers.map(sticker => ({ id: sticker.id, keyword: sticker.keyword, display_name: sticker.display_name })), minPrice, maxPrice,
+    stickers: selectedSearchStickers.map(sticker => ({ id: sticker.id, keyword: sticker.keyword, display_name: sticker.display_name })), minPrice, maxPrice, noPrice,
     excluded: document.getElementById("excluded").value.split(",").map(word => word.trim()).filter(Boolean),
     enabled: document.getElementById("enabled").checked
   };
