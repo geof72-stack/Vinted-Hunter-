@@ -308,7 +308,9 @@
 .tab-btn[data-tab="collection"]::before{content:"▣"}
 .tab-btn[data-tab="stickers"]::before{content:"◇"}
 .tab-btn.active{background:#1b568f;color:#fff}
-.main-tabs:has(#stickersTab[hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}
+.tab-btn[hidden]{display:none!important}
+.main-tabs:has(#stickersTab[hidden]){grid-template-columns:repeat(5,minmax(0,1fr))}
+.main-tabs:not(:has(#stickersTab[hidden])){grid-template-columns:repeat(6,minmax(0,1fr))}
 .scroll-top-button{bottom:calc(88px + env(safe-area-inset-bottom))}
 @media(min-width:700px){
   .main-tabs{left:50%;right:auto;width:min(680px,100%);transform:translateX(-50%);padding-left:16px;padding-right:16px;border:1px solid rgba(125,170,220,.2);border-bottom:0;border-radius:18px 18px 0 0}
