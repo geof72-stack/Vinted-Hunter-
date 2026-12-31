@@ -26,10 +26,12 @@ jobs:
 
           for attempt in $(seq 1 36); do
             echo "Vérification $attempt/36..."
-            if curl --fail --silent --show-error --location "${SITE_URL}?verify=${GITHUB_SHA}" -o /tmp/cotepop-published/index.html 2>/dev/null               && curl --fail --silent --show-error --location "${SITE_URL}styles.css?verify=${GITHUB_SHA}" -o /tmp/cotepop-published/styles.css 2>/dev/null               && curl --fail --silent --show-error --location "${SITE_URL}auth.js?verify=${GITHUB_SHA}" -o /tmp/cotepop-published/auth.js 2>/dev/null; then
+            if curl --fail --silent --show-error --location "${SITE_URL}?verify=${GITHUB_SHA}" -o /tmp/cotepop-published/index.html 2>/dev/null               && curl --fail --silent --show-error --location "${SITE_URL}styles.css?verify=${GITHUB_SHA}" -o /tmp/cotepop-published/styles.css 2>/dev/null               && curl --fail --silent --show-error --location "${SITE_URL}auth.js?verify=${GITHUB_SHA}" -o /tmp/cotepop-published/auth.js 2>/dev/null \
+              && curl --fail --silent --show-error --location "${SITE_URL}app.js?verify=${GITHUB_SHA}" -o /tmp/cotepop-published/app.js 2>/dev/null; then
 
-              if cmp -s index.html /tmp/cotepop-published/index.html                 && cmp -s styles.css /tmp/cotepop-published/styles.css                 && cmp -s auth.js /tmp/cotepop-published/auth.js; then
-                echo "OK : GitHub Pages sert exactement index.html, styles.css et auth.js du commit ${GITHUB_SHA}."
+              if cmp -s index.html /tmp/cotepop-published/index.html                 && cmp -s styles.css /tmp/cotepop-published/styles.css                 && cmp -s auth.js /tmp/cotepop-published/auth.js \
+                && cmp -s app.js /tmp/cotepop-published/app.js; then
+                echo "OK : GitHub Pages sert exactement index.html, styles.css, auth.js et app.js du commit ${GITHUB_SHA}."
                 exit 0
               fi
             fi
