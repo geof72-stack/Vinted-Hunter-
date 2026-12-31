@@ -764,6 +764,7 @@ stickerForm.addEventListener("submit", async event => {
 // Navigation entre Recherches et Cotes
 const searchesPanel = document.getElementById("searchesPanel");
 const quotesPanel = document.getElementById("quotesPanel");
+const sharingPanel = document.getElementById("sharingPanel");
 document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener("click", () => {
   const tab = button.dataset.tab;
   if (tab === "stickers" && String(window.COTEPOP_USER_ROLE || "").toLowerCase() !== "admin") return;
@@ -781,7 +782,6 @@ document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener(
 }));
 
 // Partage de collection CotePop v2.3 : consultation uniquement.
-const sharingPanel = document.getElementById("sharingPanel");
 const sharingStatus = document.getElementById("sharingStatus");
 const collectionImageUrls = [];
 async function collectionRequest(path, options = {}) {
