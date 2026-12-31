@@ -8,7 +8,6 @@ const MAX_AI_IMAGE_CHARS = 11_000_000;
 const MAX_ORIGINAL_IMAGE_BYTES = 12 * 1024 * 1024;
 const MAX_STICKER_IMAGE_BYTES = 3 * 1024 * 1024;
 const HISTORY_LIMIT = 100;
-const MAX_STICKER_REFERENCES = 20;
 const OPENAI_MODEL = "gpt-6.1-terra";
 
 const SYSTEM_PROMPT = `
@@ -134,8 +133,8 @@ async function blobToDataUrl(blob) {
 }
 async function loadStickerReferences(env) {
   const rows = await env.DB.prepare(
-    "SELECT id, keyword, display_name, image_key FROM stickers ORDER BY keyword COLLATE NOCASE LIMIT ?"
-  ).bind(MAX_STICKER_REFERENCES).all();
+    "SELECT id, keyword, display_name, image_key FROM stickers ORDER BY keyword COLLATE NOCASE"
+  ).all();
   const references = [];
   for (const row of rows.results || []) {
     const object = await env.STICKERS_BUCKET.get(row.image_key);
