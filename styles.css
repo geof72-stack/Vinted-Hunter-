@@ -179,6 +179,8 @@
 .history-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:5px}
 .history-actions button{padding:9px 10px;font-size:11px}
 .history-delete{border:0;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:750}
+.collection-refresh-one{border:0;border-radius:10px;background:#16834a;color:#fff;font-weight:750}
+.collection-refresh-one:disabled{opacity:.65;cursor:wait}
 @media(max-width:390px){.main-tabs{gap:4px}.tab-btn{padding:10px 4px;font-size:12px}.history-item{gap:8px;padding:9px}.history-thumb{width:78px;height:96px;flex-basis:78px}.history-actions button{padding:8px;font-size:10px}}
 
 
