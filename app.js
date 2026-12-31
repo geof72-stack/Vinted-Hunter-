@@ -840,6 +840,14 @@ function renderShareableUserSuggestions() {
   });
 }
 collectionShareUsername.addEventListener("input", renderShareableUserSuggestions);
+
+// Sur iPhone, attendre l'ouverture du clavier avant de remonter le formulaire
+// afin que le champ et le bouton de partage restent accessibles.
+collectionShareUsername.addEventListener("focus", () => {
+  window.setTimeout(() => {
+    collectionShareForm.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, 350);
+});
 async function loadShareableUsernames() {
   try {
     const data = await collectionRequest("/shares/users");
