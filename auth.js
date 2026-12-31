@@ -30,7 +30,7 @@
 
   const gate = document.createElement("section");
   gate.id = "cotepopAuthGate";
-  gate.innerHTML = '<h1>CotePop</h1><p>Connecte-toi pour accéder à tes recherches, tes cotes et le suivi de ta collection.</p><form id="cotepopLoginForm"><label for="cotepopUsername">Identifiant</label><input id="cotepopUsername" name="username" autocomplete="username" required><label for="cotepopPassword">Mot de passe</label><input id="cotepopPassword" name="password" type="password" autocomplete="current-password" required><button type="submit">Se connecter</button></form><a class="cotepop-donate" href="https://www.paypal.me/belliotgeoffray" target="_blank" rel="noopener noreferrer" aria-label="Faire un don à CotePop avec PayPal"><span class="donate-label">Donate</span><span class="paypal-word"><span>Pay</span><span>Pal</span></span></a><div id="cotepopAuthMessage" role="status" aria-live="polite"></div><div class="cotepop-login-brand"><img src="icons/cotepop-brand.png" alt="Logo CotePop"><div>© Geof_72</div></div>\n    <div style="text-align:center"><a class="cotepop-admin-link" href="https://cotepop-auth.geoffray72-belliot.workers.dev/admin" target="_blank" rel="noopener noreferrer">Administration</a></div>';
+  gate.innerHTML = '<h1>CotePop</h1><p>Connecte-toi pour accéder à tes recherches, tes cotes et le suivi de ta collection.</p><form id="cotepopLoginForm" autocomplete="off"><label for="cotepopUsername">Identifiant</label><input id="cotepopUsername" name="cotepop_account" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required><label for="cotepopPassword">Mot de passe</label><input id="cotepopPassword" name="cotepop_secret" type="password" autocomplete="off" required><button type="submit">Se connecter</button></form><a class="cotepop-donate" href="https://www.paypal.me/belliotgeoffray" target="_blank" rel="noopener noreferrer" aria-label="Faire un don à CotePop avec PayPal"><span class="donate-label">Donate</span><span class="paypal-word"><span>Pay</span><span>Pal</span></span></a><div id="cotepopAuthMessage" role="status" aria-live="polite"></div><div class="cotepop-login-brand"><img src="icons/cotepop-brand.png" alt="Logo CotePop"><div>© Geof_72</div></div>\n    <div style="text-align:center"><a class="cotepop-admin-link" href="https://cotepop-auth.geoffray72-belliot.workers.dev/admin" target="_blank" rel="noopener noreferrer">Administration</a></div>';
   document.body.insertBefore(gate, document.querySelector("main.app"));
 
   const form = gate.querySelector("#cotepopLoginForm");
@@ -240,8 +240,8 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          username: form.elements.username.value.trim(),
-          password: form.elements.password.value
+          username: form.elements.cotepop_account.value.trim(),
+          password: form.elements.cotepop_secret.value
         })
       });
       const data = await response.json().catch(() => ({}));
