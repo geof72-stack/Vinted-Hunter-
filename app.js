@@ -783,18 +783,6 @@ document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener(
 
 // Partage de collection CotePop v2.3 : consultation uniquement.
 const sharingStatus = document.getElementById("sharingStatus");
-const collectionImageUrls = [];
-async function collectionRequest(path, options = {}) {
-  const response = await fetch(VISION_WORKER_URL + path, {
-    ...options,
-    headers: stickerHeaders(options.headers || {})
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error || data.success === false) {
-    throw new Error(data.details || data.error || "Erreur HTTP " + response.status);
-  }
-  return data;
-}
 const outgoingShares = document.getElementById("outgoingShares");
 const incomingShares = document.getElementById("incomingShares");
 const sharedCollectionView = document.getElementById("sharedCollectionView");
@@ -838,7 +826,7 @@ async function loadCollectionShares() {
       row.append(info, revoke);
       outgoingShares.append(row);
     }
-    if (!incoming.length) incomingShares.innerHTML = '<p class="field-help">Aucune collection ne t'a encore été partagée.</p>';
+    if (!incoming.length) incomingShares.innerHTML = "<p class='field-help'>Aucune collection ne t'a encore été partagée.</p>";
     for (const share of incoming) {
       const row = document.createElement("article");
       const info = document.createElement("div");
