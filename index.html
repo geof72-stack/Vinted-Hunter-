@@ -180,8 +180,9 @@
       <label for="keywords">Mots-clés</label>
       <input id="keywords" required maxlength="100" placeholder="Ex. Zoro 2178">
       <div class="price-grid">
-        <div><label for="minPrice">Prix minimum (€)</label><input id="minPrice" type="number" min="0" step="0.01" value="0" inputmode="decimal"></div>
-        <div><label for="maxPrice">Prix maximum (€)</label><input id="maxPrice" type="number" min="0" step="0.01" required value="30" inputmode="decimal"></div>
+        <div><label for="minPrice">Minimum (€)</label><input id="minPrice" type="number" min="0" step="0.01" value="0" inputmode="decimal"></div>
+        <div><label for="maxPrice">Maximum (€)</label><input id="maxPrice" type="number" min="0" step="0.01" value="30" inputmode="decimal"></div>
+        <label class="no-price-option" for="noPrice"><input id="noPrice" type="checkbox"> Sans prix</label>
       </div>
       <label for="excluded">Mots à exclure (séparés par des virgules)</label>
       <input id="excluded" maxlength="200" placeholder="endommagé, sans boîte">
