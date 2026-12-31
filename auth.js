@@ -183,7 +183,38 @@
     logout.style.setProperty("font-size", "13px", "important");
     logout.style.setProperty("padding", "9px 12px", "important");
     accountActions.append(notificationButton, logout);
+
+    // L'accès à la bibliothèque de stickers reste réservé au compte administrateur.
+    // Le bouton est placé sous les notifications, hors de la navigation commune.
+    const stickersTab = document.getElementById("stickersTab");
+    let stickersButton = null;
+    if (String(user.role || "").toLowerCase() === "admin" && stickersTab) {
+      stickersTab.style.setProperty("display", "none", "important");
+      const mainTabs = document.querySelector(".main-tabs");
+      if (mainTabs) {
+        mainTabs.style.setProperty("grid-template-columns", "repeat(4, minmax(0, 1fr))", "important");
+      }
+      stickersButton = document.createElement("button");
+      stickersButton.type = "button";
+      stickersButton.textContent = "◇  Stickers";
+      stickersButton.setAttribute("aria-label", "Ouvrir la bibliothèque de stickers");
+      stickersButton.style.setProperty("display", "block", "important");
+      stickersButton.style.setProperty("flex", "0 0 100%", "important");
+      stickersButton.style.setProperty("width", "100%", "important");
+      stickersButton.style.setProperty("margin", "2px 0 0", "important");
+      stickersButton.style.setProperty("padding", "11px 16px", "important");
+      stickersButton.style.setProperty("border", "1px solid #d946ef", "important");
+      stickersButton.style.setProperty("border-radius", "10px", "important");
+      stickersButton.style.setProperty("background", "linear-gradient(135deg, #7e22ce, #9333ea)", "important");
+      stickersButton.style.setProperty("color", "#fff", "important");
+      stickersButton.style.setProperty("font-weight", "800", "important");
+      stickersButton.style.setProperty("font-size", "13px", "important");
+      stickersButton.style.setProperty("cursor", "pointer", "important");
+      stickersButton.addEventListener("click", () => stickersTab.click());
+    }
+
     bar.append(label, accountActions);
+    if (stickersButton) bar.append(stickersButton);
     const app = document.querySelector("main.app");
     app.insertBefore(bar, app.firstChild);
     document.dispatchEvent(new CustomEvent("cotepop-auth-ready", { detail: { user } }));
