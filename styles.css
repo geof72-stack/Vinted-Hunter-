@@ -366,5 +366,7 @@
 .shared-collection-item{display:flex;align-items:center;gap:12px;padding:10px;background:#0b1424;border:1px solid #26364d;border-radius:12px;margin:8px 0}
 .shared-collection-item img{width:76px;height:90px;object-fit:contain;border-radius:8px;background:#101a2b}
 .shared-collection-item p{margin:5px 0 0;color:#94a3b8;font-size:12px}
+.shared-collection-category{margin:18px 0}
+.shared-collection-category .collection-category-heading{margin-bottom:10px}
 .shared-readonly-note{color:#86efac;font-size:12px;font-weight:700}
 @media(min-width:600px){.sharing-columns{grid-template-columns:1fr 1fr}}
