@@ -85,7 +85,7 @@
         if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
           throw new Error("Les notifications ne sont pas prises en charge par ce navigateur.");
         }
-        const token = sessionStorage.getItem(TOKEN_KEY);
+        const token = localStorage.getItem(TOKEN_KEY);
         const headers = { "Authorization": "Bearer " + token };
         const configResponse = await fetch(AUTH_URL + "/push-config", { headers });
         const config = await configResponse.json().catch(() => ({}));
@@ -149,7 +149,7 @@
     logout.style.setProperty("color", "#ffffff", "important");
     logout.style.setProperty("font-weight", "700", "important");
     logout.addEventListener("click", async () => {
-      const token = sessionStorage.getItem(TOKEN_KEY);
+      const token = localStorage.getItem(TOKEN_KEY);
       try {
         const registration = await navigator.serviceWorker.ready;
         const subscription = await registration.pushManager.getSubscription();
@@ -168,7 +168,7 @@
           headers: { "Authorization": "Bearer " + token }
         });
       } catch (_) {}
-      sessionStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(TOKEN_KEY);
       location.reload();
     });
     const accountActions = document.createElement("div");
@@ -251,11 +251,11 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Connexion impossible.");
-      sessionStorage.setItem(TOKEN_KEY, data.token);
+      localStorage.setItem(TOKEN_KEY, data.token);
       const user = await getMe(data.token);
       revealApp(user);
     } catch (error) {
-      sessionStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(TOKEN_KEY);
       message.textContent = error.message || "Connexion impossible.";
     } finally {
       button.disabled = false;
@@ -264,7 +264,7 @@
   });
 
   (async () => {
-    const token = sessionStorage.getItem(TOKEN_KEY);
+    const token = localStorage.getItem(TOKEN_KEY);
     if (!token) {
       showLoginGate();
       return;
@@ -273,7 +273,7 @@
       const user = await getMe(token);
       revealApp(user);
     } catch (_) {
-      sessionStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(TOKEN_KEY);
       showLoginGate();
     }
   })();
