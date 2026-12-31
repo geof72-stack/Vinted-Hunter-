@@ -793,22 +793,47 @@ const collectionShareForm = document.getElementById("collectionShareForm");
 const collectionShareSubmit = document.getElementById("collectionShareSubmit");
 
 const collectionShareUsername = document.getElementById("collectionShareUsername");
-const collectionShareUserList = document.getElementById("collectionShareUserList");
+const collectionShareUserSuggestions = document.getElementById("collectionShareUserSuggestions");
 let shareableUsernamesLoaded = false;
+let shareableUsernames = [];
+function renderShareableUserSuggestions() {
+  const query = collectionShareUsername.value.trim().toLocaleLowerCase();
+  const matches = shareableUsernames.filter(username => username.toLocaleLowerCase().includes(query));
+  collectionShareUserSuggestions.innerHTML = "";
+  collectionShareUserSuggestions.hidden = false;
+  if (!matches.length) {
+    const empty = document.createElement("p");
+    empty.className = "share-user-empty";
+    empty.textContent = query ? "Aucun compte correspondant." : "Aucun autre compte actif.";
+    collectionShareUserSuggestions.append(empty);
+    return;
+  }
+  matches.forEach(username => {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "share-user-option";
+    option.textContent = username;
+    option.addEventListener("click", () => {
+      collectionShareUsername.value = username;
+      collectionShareUserSuggestions.hidden = true;
+      collectionShareUsername.focus();
+    });
+    collectionShareUserSuggestions.append(option);
+  });
+}
+collectionShareUsername.addEventListener("input", renderShareableUserSuggestions);
+collectionShareUsername.addEventListener("focus", () => {
+  if (shareableUsernamesLoaded) renderShareableUserSuggestions();
+});
 async function loadShareableUsernames() {
   try {
     const data = await collectionRequest("/shares/users");
-    const usernames = Array.isArray(data.users) ? data.users : [];
-    collectionShareUserList.innerHTML = "";
-    usernames.forEach(username => {
-      const option = document.createElement("option");
-      option.value = username;
-      collectionShareUserList.append(option);
-    });
+    shareableUsernames = Array.isArray(data.users) ? data.users : [];
     shareableUsernamesLoaded = true;
-    collectionShareUsername.placeholder = usernames.length
-      ? usernames.length + " compte(s) CotePop disponible(s)"
+    collectionShareUsername.placeholder = shareableUsernames.length
+      ? shareableUsernames.length + " compte(s) CotePop disponible(s)"
       : "Aucun autre compte actif";
+    renderShareableUserSuggestions();
   } catch (error) {
     collectionShareUsername.placeholder = "Saisis l'identifiant exact";
     sharingStatus.textContent = "Liste des utilisateurs indisponible : " + error.message;
