@@ -22,7 +22,7 @@
       <img class="brand-logo" src="icons/cotepop-brand.png" alt="Logo CotePop">
     </header>
 
-    <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="collection">Ma Collection</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button><button type="button" class="tab-btn" data-tab="history">Historique</button><button type="button" class="tab-btn" data-tab="stickers" id="stickersTab" hidden>Stickers</button></nav>
+    <nav class="main-tabs" aria-label="Navigation principale"><button type="button" class="tab-btn active" data-tab="searches">Recherches</button><button type="button" class="tab-btn" data-tab="collection">Ma Collection</button><button type="button" class="tab-btn" data-tab="quotes">Cotes</button><button type="button" class="tab-btn" data-tab="history">Historique</button><button type="button" class="tab-btn" data-tab="sharing">Partage</button><button type="button" class="tab-btn" data-tab="stickers" id="stickersTab" hidden>Stickers</button></nav>
     <section id="searchesPanel">
     <section class="summary" aria-label="Résumé">
       <div><span class="muted">Recherches actives</span><strong id="activeCount">1</strong></div>
@@ -115,11 +115,38 @@
         <button type="button" class="primary collection-save-button" id="collectionAddButton" disabled>Identifier et ajouter à ma collection</button>
         <p id="collectionAddStatus" class="field-help" role="status" aria-live="polite"></p>
       </div>
-      <div class="collection-summary"><strong id="collectionCount">0</strong><span class="muted">Pop(s) dans ta collection</span></div>
+      <div class="collection-summary"><strong id="collectionCount">0</strong><span class="muted">Pop(s) dans ta collection</span><button type="button" class="collection-share-button" id="openCollectionShare">♧ Partager</button></div>
       <label class="history-search-label" for="collectionSearchInput">Rechercher dans ma collection</label>
       <input id="collectionSearchInput" class="history-search-input" type="search" maxlength="100" placeholder="Licence, personnage, numéro ou sticker…">
       <p id="collectionStatus" class="field-help" role="status" aria-live="polite"></p>
       <div id="collectionList" class="collection-list" aria-live="polite"></div>
+    </section>
+    <section id="sharingPanel" hidden>
+      <div class="section-head"><div><h2>Partage de collections</h2><p class="muted">Partage ta collection avec un utilisateur CotePop. Les collections reçues sont consultables uniquement.</p></div></div>
+      <div class="sharing-card">
+        <h3>Partager ma collection</h3>
+        <p class="muted">Saisis l'identifiant exact de la personne inscrite sur CotePop.</p>
+        <form id="collectionShareForm" class="sharing-form">
+          <label for="collectionShareUsername">Identifiant CotePop du destinataire</label>
+          <input id="collectionShareUsername" maxlength="30" required autocomplete="off" placeholder="Ex. utilisateur123">
+          <button type="submit" class="primary" id="collectionShareSubmit">Partager en lecture seule</button>
+        </form>
+        <p id="sharingStatus" class="field-help" role="status" aria-live="polite"></p>
+      </div>
+      <div class="sharing-columns">
+        <section>
+          <h3>Mes partages envoyés</h3>
+          <div id="outgoingShares" class="sharing-list"></div>
+        </section>
+        <section>
+          <h3>Collections reçues</h3>
+          <div id="incomingShares" class="sharing-list"></div>
+        </section>
+      </div>
+      <section id="sharedCollectionView" class="shared-collection-view" hidden>
+        <div class="section-head"><div><h3 id="sharedCollectionTitle">Collection partagée</h3><p class="muted">Consultation uniquement · aucune modification possible.</p></div><button type="button" class="secondary" id="closeSharedCollection">Fermer</button></div>
+        <div id="sharedCollectionItems" class="collection-list"></div>
+      </section>
     </section>
     <section id="stickersPanel" hidden>
       <div class="section-head"><div><h2>Bibliothèque de stickers</h2><p class="muted">Ajoute les images de référence et associe chaque sticker à son mot-clé.</p></div></div>
@@ -143,7 +170,7 @@
       <p id="stickerAdminStatus" class="field-help" role="status" aria-live="polite"></p>
       <div id="stickerList" class="sticker-list" aria-live="polite"></div>
     </section>
-    <footer>CotePop · Tes recherches restent enregistrées sur cet appareil.<span class="app-version">Version 2.2</span></footer>
+    <footer>CotePop · Tes recherches restent enregistrées sur cet appareil.<span class="app-version">Version 2.3</span></footer>
   </main>
 
   <dialog id="editor">
