@@ -313,7 +313,7 @@
 }
 
 
-/* Ajustements compacts demandés : logo et navigation basse */
+/* Ajustements compacts : logo réduit et barre moins haute, boutons conservés */
 .brand-logo{
   width:130px;
   max-width:34vw;
@@ -321,15 +321,17 @@
 .app{
   padding-bottom:calc(92px + env(safe-area-inset-bottom)) !important;
 }
+/* Seuls les espacements verticaux du conteneur sont réduits. */
 .main-tabs{
-  padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  padding:3px 8px calc(3px + env(safe-area-inset-bottom));
 }
+/* Taille initiale des boutons et des icônes conservée. */
 .tab-btn{
-  min-height:50px;
-  padding:4px 2px;
-  gap:3px;
-  font-size:9px;
+  min-height:58px;
+  padding:6px 2px;
+  gap:4px;
+  font-size:10px;
 }
 .tab-btn::before{
-  font-size:19px;
+  font-size:21px;
 }
