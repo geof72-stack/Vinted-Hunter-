@@ -406,9 +406,9 @@ document.getElementById("addBtn").addEventListener("click", () => {
   document.getElementById("searchId").value = "";
   document.getElementById("minPrice").value = "0";
   document.getElementById("maxPrice").value = "30";
-  document.getElementById("noPrice").checked = false;
-  document.getElementById("minPrice").disabled = false;
-  document.getElementById("maxPrice").disabled = false;
+  document.getElementById("noPrice").checked = true;
+  document.getElementById("minPrice").disabled = true;
+  document.getElementById("maxPrice").disabled = true;
   document.getElementById("enabled").checked = true;
   document.getElementById("deleteBtn").hidden = true;
   editor.showModal();
