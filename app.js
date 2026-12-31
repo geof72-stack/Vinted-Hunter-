@@ -765,8 +765,10 @@ stickerForm.addEventListener("submit", async event => {
 const searchesPanel = document.getElementById("searchesPanel");
 const quotesPanel = document.getElementById("quotesPanel");
 const sharingPanel = document.getElementById("sharingPanel");
+const brandHeader = document.querySelector(".top");
 document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener("click", () => {
   const tab = button.dataset.tab;
+  if (brandHeader) brandHeader.hidden = tab !== "searches";
   if (tab === "stickers" && String(window.COTEPOP_USER_ROLE || "").toLowerCase() !== "admin") return;
   searchesPanel.hidden = tab !== "searches";
   quotesPanel.hidden = tab !== "quotes";
