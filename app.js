@@ -798,13 +798,17 @@ let shareableUsernamesLoaded = false;
 let shareableUsernames = [];
 function renderShareableUserSuggestions() {
   const query = collectionShareUsername.value.trim().toLocaleLowerCase();
-  const matches = shareableUsernames.filter(username => username.toLocaleLowerCase().includes(query));
   collectionShareUserSuggestions.innerHTML = "";
+  if (!query) {
+    collectionShareUserSuggestions.hidden = true;
+    return;
+  }
+  const matches = shareableUsernames.filter(username => username.toLocaleLowerCase().includes(query));
   collectionShareUserSuggestions.hidden = false;
   if (!matches.length) {
     const empty = document.createElement("p");
     empty.className = "share-user-empty";
-    empty.textContent = query ? "Aucun compte correspondant." : "Aucun autre compte actif.";
+    empty.textContent = "Aucun compte correspondant.";
     collectionShareUserSuggestions.append(empty);
     return;
   }
@@ -822,9 +826,6 @@ function renderShareableUserSuggestions() {
   });
 }
 collectionShareUsername.addEventListener("input", renderShareableUserSuggestions);
-collectionShareUsername.addEventListener("focus", () => {
-  if (shareableUsernamesLoaded) renderShareableUserSuggestions();
-});
 async function loadShareableUsernames() {
   try {
     const data = await collectionRequest("/shares/users");
@@ -833,7 +834,6 @@ async function loadShareableUsernames() {
     collectionShareUsername.placeholder = shareableUsernames.length
       ? shareableUsernames.length + " compte(s) CotePop disponible(s)"
       : "Aucun autre compte actif";
-    renderShareableUserSuggestions();
   } catch (error) {
     collectionShareUsername.placeholder = "Saisis l'identifiant exact";
     sharingStatus.textContent = "Liste des utilisateurs indisponible : " + error.message;
