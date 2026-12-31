@@ -182,7 +182,7 @@ function marketplaceKeywords(item) {
 function ebayUrl(item) {
   const url = new URL("https://www.ebay.fr/sch/i.html");
   url.searchParams.set("_nkw", marketplaceKeywords(item));
-  url.searchParams.set("_sop", "10"); // Nouveautés en premier
+  url.searchParams.set("_sop", "15"); // Prix + livraison : du moins cher au plus cher
   const min = Number(item.minPrice), max = Number(item.maxPrice);
   if (!item.noPrice && Number.isFinite(min) && min > 0) url.searchParams.set("_udlo", String(min));
   if (!item.noPrice && Number.isFinite(max) && max > 0) url.searchParams.set("_udhi", String(max));
@@ -1087,7 +1087,7 @@ function updateQuoteLinks() {
   const query = normalizeQueryTerms(q);
   const vintedQuery = quoteVintedSearchText();
   const vintedHref = vintedQueryUrl(vintedQuery, 0, 0, QUOTE_VINTED_BRAND_IDS);
-  const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", query); e.searchParams.set("_sop", "10");
+  const e = new URL("https://www.ebay.fr/sch/i.html"); e.searchParams.set("_nkw", query); e.searchParams.set("_sop", "15");
   const l = new URL("https://www.leboncoin.fr/recherche"); l.searchParams.set("text", query);
   document.getElementById("quoteVinted").href = vintedHref;
   document.getElementById("quoteEbay").href = e.toString();
