@@ -775,7 +775,7 @@ document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener(
   document.querySelectorAll(".tab-btn").forEach(item => item.classList.toggle("active", item === button));
   if (tab === "stickers") renderStickerLibrary();
   if (tab === "history") loadHistory();
-
+  if (tab === "collection") loadCollection();
   if (tab === "sharing") loadCollectionShares();
 }));
 
