@@ -58,7 +58,7 @@ function load() {
   } catch { return starter; }
 }
 async function syncSearchCount() {
-  const token = sessionStorage.getItem("cotepop_session_token");
+  const token = localStorage.getItem("cotepop_session_token");
   if (!token || !window.COTEPOP_USER_ID) return;
   try {
     await fetch("https://cotepop-auth.geoffray72-belliot.workers.dev/search-count", {
@@ -76,7 +76,7 @@ async function syncSearchCount() {
 let activeSearchSyncQueue = Promise.resolve();
 function syncActiveSearches() {
   activeSearchSyncQueue = activeSearchSyncQueue.then(async () => {
-    const token = sessionStorage.getItem("cotepop_session_token");
+    const token = localStorage.getItem("cotepop_session_token");
     if (!token || !window.COTEPOP_USER_ID) return;
     const activeSearches = searches.filter(item => item.enabled);
     const response = await fetch("https://cotepop-auth.geoffray72-belliot.workers.dev/searches", {
@@ -456,7 +456,7 @@ const stickerImageInput = document.getElementById("stickerImage");
 let stickerImageUrls = [];
 
 function stickerToken() {
-  return sessionStorage.getItem("cotepop_session_token") || "";
+  return localStorage.getItem("cotepop_session_token") || "";
 }
 function stickerHeaders(extra = {}) {
   return { ...extra, "Authorization": "Bearer " + stickerToken() };
