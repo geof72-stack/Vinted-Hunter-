@@ -771,13 +771,154 @@ document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener(
   stickersPanel.hidden = tab !== "stickers";
   historyPanel.hidden = tab !== "history";
   collectionPanel.hidden = tab !== "collection";
+  sharingPanel.hidden = tab !== "sharing";
   document.querySelectorAll(".tab-btn").forEach(item => item.classList.toggle("active", item === button));
   if (tab === "stickers") renderStickerLibrary();
   if (tab === "history") loadHistory();
-  if (tab === "collection") loadCollection();
+
+  if (tab === "sharing") loadCollectionShares();
 }));
 
-// Recherche Cotes : liens directs et estimation automatique des prix eBay.
+// Partage de collection CotePop v2.3 : consultation uniquement.
+const sharingPanel = document.getElementById("sharingPanel");
+const sharingStatus = document.getElementById("sharingStatus");
+const outgoingShares = document.getElementById("outgoingShares");
+const incomingShares = document.getElementById("incomingShares");
+const sharedCollectionView = document.getElementById("sharedCollectionView");
+const sharedCollectionItems = document.getElementById("sharedCollectionItems");
+const collectionShareForm = document.getElementById("collectionShareForm");
+const collectionShareSubmit = document.getElementById("collectionShareSubmit");
+
+async function loadCollectionShares() {
+  sharingStatus.textContent = "Chargement des partages…";
+  outgoingShares.innerHTML = "";
+  incomingShares.innerHTML = "";
+  try {
+    const data = await collectionRequest("/shares");
+    const outgoing = Array.isArray(data.outgoing) ? data.outgoing : [];
+    const incoming = Array.isArray(data.incoming) ? data.incoming : [];
+    sharingStatus.textContent = "";
+    if (!outgoing.length) outgoingShares.innerHTML = '<p class="field-help">Tu ne partages encore aucune collection.</p>';
+    for (const share of outgoing) {
+      const row = document.createElement("article");
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = share.username;
+      const meta = document.createElement("small");
+      meta.textContent = "Accès en consultation uniquement";
+      info.append(name, meta);
+      const revoke = document.createElement("button");
+      revoke.type = "button";
+      revoke.className = "history-delete";
+      revoke.textContent = "Révoquer";
+      revoke.addEventListener("click", async () => {
+        if (!confirm("Révoquer l'accès de " + share.username + " à ta collection ?")) return;
+        revoke.disabled = true;
+        try {
+          await collectionRequest("/shares/" + encodeURIComponent(share.id), { method: "DELETE" });
+          await loadCollectionShares();
+        } catch (error) {
+          sharingStatus.textContent = "Révocation impossible : " + error.message;
+          revoke.disabled = false;
+        }
+      });
+      row.append(info, revoke);
+      outgoingShares.append(row);
+    }
+    if (!incoming.length) incomingShares.innerHTML = '<p class="field-help">Aucune collection ne t'a encore été partagée.</p>';
+    for (const share of incoming) {
+      const row = document.createElement("article");
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = share.username;
+      const meta = document.createElement("small");
+      meta.textContent = "Collection partagée avec toi · Lecture seule";
+      info.append(name, meta);
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "primary";
+      open.textContent = "Consulter";
+      open.addEventListener("click", () => loadSharedCollection(share.id, share.username));
+      row.append(info, open);
+      incomingShares.append(row);
+    }
+  } catch (error) {
+    sharingStatus.textContent = "Chargement des partages impossible : " + error.message;
+  }
+}
+collectionShareForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const username = document.getElementById("collectionShareUsername").value.trim();
+  if (!username) return;
+  collectionShareSubmit.disabled = true;
+  sharingStatus.textContent = "Création du partage…";
+  try {
+    const result = await collectionRequest("/shares", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username })
+    });
+    sharingStatus.textContent = result.already_shared
+      ? "Ta collection est déjà partagée avec " + (result.share?.username || username) + "."
+      : "Collection partagée avec " + (result.share?.username || username) + " en consultation uniquement.";
+    collectionShareForm.reset();
+    await loadCollectionShares();
+  } catch (error) {
+    sharingStatus.textContent = "Partage impossible : " + error.message;
+  } finally {
+    collectionShareSubmit.disabled = false;
+  }
+});
+async function loadSharedCollection(shareId, ownerUsername) {
+  sharedCollectionView.hidden = false;
+  sharedCollectionItems.innerHTML = '<p class="field-help">Chargement de la collection…</p>';
+  document.getElementById("sharedCollectionTitle").textContent = "Collection de " + ownerUsername;
+  try {
+    const data = await collectionRequest("/shares/" + encodeURIComponent(shareId) + "/collection");
+    const items = Array.isArray(data.items) ? data.items : [];
+    sharedCollectionItems.innerHTML = "";
+    if (!items.length) {
+      sharedCollectionItems.innerHTML = '<div class="empty">Cette collection est actuellement vide.</div>';
+      return;
+    }
+    for (const item of items) {
+      const card = document.createElement("article");
+      card.className = "shared-collection-item";
+      const image = document.createElement("img");
+      image.alt = "Photo de " + (item.item_name || "Pop");
+      image.loading = "lazy";
+      const info = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = item.item_name || "Pop sans nom";
+      const stickers = Array.isArray(item.stickers) ? item.stickers.map(s => s.display_name || s.keyword).filter(Boolean).join(" + ") : "";
+      const details = document.createElement("p");
+      details.textContent = [item.license, "N° " + (item.reference || "non renseigné"), stickers].filter(Boolean).join(" · ");
+      info.append(title, details);
+      card.append(image, info);
+      sharedCollectionItems.append(card);
+      try {
+        const response = await fetch(VISION_WORKER_URL + "/shares/" + encodeURIComponent(shareId) + "/items/" + encodeURIComponent(item.id) + "/image", { headers: stickerHeaders() });
+        if (!response.ok) throw new Error("Photo indisponible");
+        const objectUrl = URL.createObjectURL(await response.blob());
+        collectionImageUrls.push(objectUrl);
+        image.src = objectUrl;
+      } catch (_) {
+        image.classList.add("history-image-missing");
+      }
+    }
+  } catch (error) {
+    sharedCollectionItems.textContent = "Impossible d'ouvrir cette collection : " + error.message;
+  }
+}
+document.getElementById("openCollectionShare").addEventListener("click", () => {
+  document.querySelector('.tab-btn[data-tab="sharing"]').click();
+  document.getElementById("collectionShareUsername").focus();
+});
+document.getElementById("closeSharedCollection").addEventListener("click", () => {
+  sharedCollectionView.hidden = true;
+  sharedCollectionItems.innerHTML = "";
+});
+
 const quoteQuery = document.getElementById("quoteQuery");
 let selectedQuoteStickers = [];
 let selectedCollectionEditStickers = [];
