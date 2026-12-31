@@ -376,3 +376,5 @@
 .share-user-option{display:block;width:100%;text-align:left;padding:11px 13px;border:0;border-radius:8px;background:#1b2b43;color:#f8fafc;font-size:15px;font-weight:700}
 .share-user-option:active{background:#24517a}
 .share-user-empty{margin:0;padding:10px;color:#94a3b8;font-size:13px}
+
+.price-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}.price-grid>div{min-width:0}.price-grid>div>label{white-space:nowrap;font-size:12px;margin:14px 0 7px}.price-grid input:not([type=checkbox]){min-width:0;padding:11px 9px}.no-price-option{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;margin:0 0 2px;padding:0 8px;min-height:43px;border:1px solid #3a4b64;border-radius:11px;background:#0b1424}.no-price-option input{width:17px;height:17px;accent-color:#22d3ee}@media(max-width:360px){.price-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:5px}.price-grid>div>label{font-size:11px}.price-grid input:not([type=checkbox]){padding:10px 6px;font-size:14px}.no-price-option{font-size:11px;padding:0 5px}}
