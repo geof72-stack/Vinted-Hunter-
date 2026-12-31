@@ -884,30 +884,64 @@ async function loadSharedCollection(shareId, ownerUsername) {
       sharedCollectionItems.innerHTML = '<div class="empty">Cette collection est actuellement vide.</div>';
       return;
     }
-    for (const item of items) {
-      const card = document.createElement("article");
-      card.className = "shared-collection-item";
-      const image = document.createElement("img");
-      image.alt = "Photo de " + (item.item_name || "Pop");
-      image.loading = "lazy";
-      const info = document.createElement("div");
-      const title = document.createElement("strong");
-      title.textContent = item.item_name || "Pop sans nom";
-      const stickers = Array.isArray(item.stickers) ? item.stickers.map(s => s.display_name || s.keyword).filter(Boolean).join(" + ") : "";
-      const details = document.createElement("p");
-      details.textContent = [item.license, "N° " + (item.reference || "non renseigné"), stickers].filter(Boolean).join(" · ");
-      info.append(title, details);
-      card.append(image, info);
-      sharedCollectionItems.append(card);
-      try {
-        const response = await fetch(VISION_WORKER_URL + "/shares/" + encodeURIComponent(shareId) + "/items/" + encodeURIComponent(item.id) + "/image", { headers: stickerHeaders() });
-        if (!response.ok) throw new Error("Photo indisponible");
-        const objectUrl = URL.createObjectURL(await response.blob());
-        collectionImageUrls.push(objectUrl);
-        image.src = objectUrl;
-      } catch (_) {
-        image.classList.add("history-image-missing");
+    const groups = new Map();
+    items.forEach(item => {
+      const license = String(item.license || "Licence à identifier").trim() || "Licence à identifier";
+      if (!groups.has(license)) groups.set(license, []);
+      groups.get(license).push(item);
+    });
+    for (const [license, groupItems] of groups) {
+      const section = document.createElement("section");
+      section.className = "collection-category shared-collection-category";
+      const heading = document.createElement("h3");
+      heading.className = "collection-category-heading";
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "collection-license-toggle";
+      toggle.setAttribute("aria-expanded", "false");
+      const chevron = document.createElement("span");
+      chevron.className = "collection-license-chevron";
+      chevron.setAttribute("aria-hidden", "true");
+      chevron.textContent = "▸";
+      const label = document.createElement("span");
+      label.textContent = license + " · " + groupItems.length;
+      toggle.append(chevron, label);
+      const cards = document.createElement("div");
+      cards.className = "collection-cards";
+      cards.hidden = true;
+      toggle.addEventListener("click", () => {
+        const expanded = toggle.getAttribute("aria-expanded") === "true";
+        toggle.setAttribute("aria-expanded", String(!expanded));
+        cards.hidden = expanded;
+      });
+      heading.append(toggle);
+      for (const item of groupItems) {
+        const card = document.createElement("article");
+        card.className = "shared-collection-item";
+        const image = document.createElement("img");
+        image.alt = "Photo de " + (item.item_name || "Pop");
+        image.loading = "lazy";
+        const info = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = item.item_name || "Pop sans nom";
+        const stickers = Array.isArray(item.stickers) ? item.stickers.map(s => s.display_name || s.keyword).filter(Boolean).join(" + ") : "";
+        const details = document.createElement("p");
+        details.textContent = ["N° " + (item.reference || "non renseigné"), stickers].filter(Boolean).join(" · ");
+        info.append(title, details);
+        card.append(image, info);
+        cards.append(card);
+        try {
+          const response = await fetch(VISION_WORKER_URL + "/shares/" + encodeURIComponent(shareId) + "/items/" + encodeURIComponent(item.id) + "/image", { headers: stickerHeaders() });
+          if (!response.ok) throw new Error("Photo indisponible");
+          const objectUrl = URL.createObjectURL(await response.blob());
+          collectionImageUrls.push(objectUrl);
+          image.src = objectUrl;
+        } catch (_) {
+          image.classList.add("history-image-missing");
+        }
       }
+      section.append(heading, cards);
+      sharedCollectionItems.append(section);
     }
   } catch (error) {
     sharedCollectionItems.textContent = "Impossible d'ouvrir cette collection : " + error.message;
