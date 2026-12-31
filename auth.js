@@ -196,7 +196,6 @@
     }
 
     bar.append(label, accountActions);
-    if (stickersButton) bar.append(stickersButton);
     const app = document.querySelector("main.app");
     app.insertBefore(bar, app.firstChild);
     document.dispatchEvent(new CustomEvent("cotepop-auth-ready", { detail: { user } }));
