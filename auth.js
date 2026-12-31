@@ -192,7 +192,7 @@
       stickersTab.style.setProperty("display", "none", "important");
       const mainTabs = document.querySelector(".main-tabs");
       if (mainTabs) {
-        mainTabs.style.setProperty("grid-template-columns", "repeat(4, minmax(0, 1fr))", "important");
+        mainTabs.style.setProperty("grid-template-columns", "repeat(5, minmax(0, 1fr))", "important");
       }
       stickersButton = document.createElement("button");
       stickersButton.type = "button";
