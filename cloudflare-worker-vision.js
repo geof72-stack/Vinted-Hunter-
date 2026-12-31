@@ -570,6 +570,12 @@ async function deleteCollectionItem(env, origin, user, id) {
 }
 
 
+async function listShareableUsers(env, origin, user) {
+  const result = await env.DB.prepare(
+    "SELECT username FROM users WHERE active = 1 AND id <> ? ORDER BY username COLLATE NOCASE LIMIT 2000"
+  ).bind(user.id).all();
+  return json({ users: (result.results || []).map(row => row.username).filter(Boolean) }, 200, origin);
+}
 async function listCollectionShares(env, origin, user) {
   const outgoing = await env.DB.prepare(
     "SELECT s.id, s.created_at, u.username AS username FROM collection_shares s JOIN users u ON u.id = s.recipient_id WHERE s.owner_id = ? ORDER BY s.created_at DESC"
@@ -642,6 +648,7 @@ async function getSharedCollectionImage(env, origin, user, shareId, itemId) {
   }});
 }
 async function collectionShareRoutes(request, env, origin, url, user) {
+  if (url.pathname === "/shares/users" && request.method === "GET") return listShareableUsers(env, origin, user);
   if (url.pathname === "/shares" && request.method === "GET") return listCollectionShares(env, origin, user);
   if (url.pathname === "/shares" && request.method === "POST") return createCollectionShare(request, env, origin, user);
   const sharedMatch = url.pathname.match(/^\/shares\/([^/]+)\/collection$/);
