@@ -609,12 +609,12 @@ async function revokeCollectionShare(env, origin, user, shareId) {
 }
 async function getSharedCollection(env, origin, user, shareId) {
   const share = await env.DB.prepare(
-    "SELECT s.id, u.username AS owner_username FROM collection_shares s JOIN users u ON u.id = s.owner_id WHERE s.id = ? AND s.recipient_id = ? AND u.active = 1 LIMIT 1"
+    "SELECT s.id, s.owner_id, u.username AS owner_username FROM collection_shares s JOIN users u ON u.id = s.owner_id WHERE s.id = ? AND s.recipient_id = ? AND u.active = 1 LIMIT 1"
   ).bind(shareId, user.id).first();
   if (!share) return errorResponse("Ce partage n'existe plus ou ne t'est pas destiné.", 404, origin);
   const result = await env.DB.prepare(
     "SELECT id, license, item_name, reference, sticker, stickers_json, created_at, updated_at FROM collection_items WHERE user_id = ? ORDER BY license COLLATE NOCASE, item_name COLLATE NOCASE"
-  ).bind((await env.DB.prepare("SELECT owner_id FROM collection_shares WHERE id = ?").bind(shareId).first()).owner_id).all();
+  ).bind(share.owner_id).all();
   const items = (result.results || []).map(row => {
     let stickers = [];
     try { stickers = normalizeCollectionStickers(JSON.parse(row.stickers_json || "[]"), row.sticker || ""); }
