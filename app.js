@@ -40,7 +40,8 @@ function load() {
   try {
     let rawSaved = localStorage.getItem(STORAGE_KEY);
     // Migration des anciennes recherches locales vers le compte administrateur.
-    if (!rawSaved && window.COTEPOP_USER_ROLE === "admin") {
+    if (!rawSaved && String(window.COTEPOP_USER_ROLE || "").toLowerCase() === "admin") {
+      // Récupération des anciennes recherches locales, sans dépendre de la casse du rôle.
       rawSaved = localStorage.getItem("vinted-hunter-searches-v1");
       if (rawSaved) localStorage.setItem(STORAGE_KEY, rawSaved);
     }
@@ -782,6 +783,18 @@ document.querySelectorAll(".tab-btn").forEach(button => button.addEventListener(
 // Partage de collection CotePop v2.3 : consultation uniquement.
 const sharingPanel = document.getElementById("sharingPanel");
 const sharingStatus = document.getElementById("sharingStatus");
+const collectionImageUrls = [];
+async function collectionRequest(path, options = {}) {
+  const response = await fetch(VISION_WORKER_URL + path, {
+    ...options,
+    headers: stickerHeaders(options.headers || {})
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.error || data.success === false) {
+    throw new Error(data.details || data.error || "Erreur HTTP " + response.status);
+  }
+  return data;
+}
 const outgoingShares = document.getElementById("outgoingShares");
 const incomingShares = document.getElementById("incomingShares");
 const sharedCollectionView = document.getElementById("sharedCollectionView");
@@ -2110,7 +2123,8 @@ clearQuoteSearchButton.addEventListener('click', () => {
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js?v=20261227-push-ready", { updateViaCache: "none" }).then(registration => registration.update()).catch(() => {});
 render();
-syncSearchCount();
-syncActiveSearches();
+// Ne pas écraser les recherches synchronisées sur le compte avec une recherche
+// de démarrage si le stockage local doit être récupéré. La synchronisation reprend
+// normalement après la prochaine modification volontaire de l'utilisateur.
 
 });
