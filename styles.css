@@ -373,7 +373,7 @@
 
 .share-user-suggestions{display:grid;gap:6px;max-height:220px;overflow-y:auto;padding:7px;margin-top:-3px;background:#0b1424;border:1px solid #263a56;border-radius:12px}
 .share-user-suggestions[hidden]{display:none!important}
-.share-user-option{display:block;width:100%;text-align:left;padding:11px 13px;border:0;border-radius:8px;background:#1b2b43;color:#f8fafc;font-size:15px;font-weight:700}
+.share-user-option{display:block;width:100%;text-align:left;padding:11px 13px;border:1px solid #3b5b82;border-radius:8px;background:#2b4263;color:#ffffff;font-size:15px;font-weight:700}
 .share-user-option:active{background:#24517a}
 .share-user-empty{margin:0;padding:10px;color:#94a3b8;font-size:13px}
 
