@@ -175,6 +175,11 @@ async function searchMarketplace(token, marketplace, query, limit) {
   );
   url.searchParams.set("q", query);
   url.searchParams.set("limit", String(limit));
+  // Pour eBay US, demander les annonces livrables en France afin que les frais
+  // renvoyés par Browse API correspondent à la destination de l’acheteur.
+  if (marketplace === "EBAY_US") {
+    url.searchParams.set("filter", "deliveryCountry:FR");
+  }
 
   const response = await fetch(url.toString(), {
     headers: ebayHeaders(token, marketplace)
