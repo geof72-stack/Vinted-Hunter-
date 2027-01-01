@@ -847,7 +847,7 @@ start();
 // Aucune donnée n'est enregistrée en D1.
 // ==========================================
 
-async function fetchUsageProvider(url, headers) {
+async function fetchUsageProvider(url, headers, providerName = "Fournisseur") {
   try {
     const response = await fetch(url, {
       method: "GET",
@@ -857,20 +857,27 @@ async function fetchUsageProvider(url, headers) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
+      const requestId = response.headers.get("x-request-id") ||
+        response.headers.get("cf-ray") || "";
       return {
         available: false,
-        error: response.status === 401 ? "Clé API invalide." :
-          response.status === 429 ? "Limite de consultation atteinte, réessaie plus tard." :
-          "Le fournisseur a répondu avec une erreur HTTP " + response.status + "."
+        error: response.status === 401 ? "Clé API invalide (HTTP 401)." :
+          response.status === 403 ? "Accès refusé par le fournisseur (HTTP 403)." :
+          response.status === 429 ? "Limite de consultation atteinte (HTTP 429), réessaie plus tard." :
+          providerName + " a répondu avec HTTP " + response.status +
+            (requestId ? " — référence " + requestId : "") + "."
       };
     }
     return { available: true, data };
   } catch (error) {
+    const isTimeout = error?.name === "TimeoutError" || error?.name === "AbortError";
+    const detail = error?.name ? " (" + error.name + ")" : "";
     return {
       available: false,
-      error: error?.name === "TimeoutError" || error?.name === "AbortError"
-        ? "Le fournisseur met trop de temps à répondre."
-        : "Fournisseur temporairement inaccessible."
+      error: isTimeout
+        ? providerName + " : délai de réponse dépassé après 12 secondes."
+        : providerName + " : erreur réseau" + detail +
+          (error?.message ? " — " + String(error.message).slice(0, 140) : "") + "."
     };
   }
 }
@@ -881,7 +888,7 @@ async function getAdminApiUsage(request, env, headers) {
 
   const tasks = [
     env.APISH_API_KEY
-      ? fetchUsageProvider("https://api.api.sh/v1/account", { "x-api-key": env.APISH_API_KEY, "Accept": "application/json" })
+      ? fetchUsageProvider("https://api.api.sh/v1/account", { "x-api-key": env.APISH_API_KEY, "Accept": "application/json" }, "API.SH")
       : Promise.resolve({ available: false, error: "Secret APISH_API_KEY absent du Worker Auth." }),
     env.REEFAPI_API_KEY
       ? fetchUsageProvider("https://api.reefapi.com/account/v1/credits", { "x-api-key": env.REEFAPI_API_KEY, "Accept": "application/json" })
