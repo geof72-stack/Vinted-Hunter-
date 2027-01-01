@@ -189,7 +189,7 @@
     accountActions.style.setProperty("display", "flex", "important");
     accountActions.style.setProperty("align-items", "center", "important");
     accountActions.style.setProperty("gap", "8px", "important");
-    accountActions.style.setProperty("flex-wrap", "nowrap", "important");
+    accountActions.style.setProperty("flex-wrap", "wrap", "important");
     accountActions.style.setProperty("width", "100%", "important");
     accountActions.style.setProperty("max-width", "100%", "important");
     notificationButton.style.setProperty("flex", "1 1 auto", "important");
@@ -211,6 +211,7 @@
       apiUsageLink.textContent = "📊 Consommation API — Tableau de suivi";
       apiUsageLink.style.setProperty("display", "block", "important");
       apiUsageLink.style.setProperty("flex", "0 0 100%", "important");
+      apiUsageLink.style.setProperty("flex", "0 0 100%", "important");
       apiUsageLink.style.setProperty("width", "100%", "important");
       apiUsageLink.style.setProperty("box-sizing", "border-box", "important");
       apiUsageLink.style.setProperty("margin", "2px 0 0", "important");
@@ -223,7 +224,7 @@
       apiUsageLink.style.setProperty("font-weight", "700", "important");
       apiUsageLink.style.setProperty("text-align", "center", "important");
       apiUsageLink.style.setProperty("text-decoration", "none", "important");
-      bar.appendChild(apiUsageLink);
+      accountActions.appendChild(apiUsageLink);
     }
 
     // Le rôle administrateur est appliqué par app.js : le bouton Stickers reste dans la navigation pour les admins.
