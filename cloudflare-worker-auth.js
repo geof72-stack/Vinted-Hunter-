@@ -109,7 +109,7 @@ async function authenticate(request, env) {
   const tokenHash = await sha256(match[1]);
   const now = Math.floor(Date.now() / 1000);
 
-  const session = await env.DB.prepare(\`
+  const session = await env.DB.prepare(`
     SELECT users.id, users.username, users.role, users.active,
            sessions.id AS session_id, sessions.expires_at
     FROM sessions
@@ -117,7 +117,7 @@ async function authenticate(request, env) {
     WHERE sessions.token_hash = ?
       AND sessions.expires_at > ?
       AND users.active = 1
-  \`).bind(tokenHash, now).first();
+  `).bind(tokenHash, now).first();
 
   if (!session) return null;
   return session;
@@ -171,11 +171,11 @@ async function setupAdmin(request, env, headers) {
     return json({ error: error.message }, 400, headers);
   }
 
-  await env.DB.prepare(\`
+  await env.DB.prepare(`
     INSERT INTO users
       (id, username, password_hash, password_salt, role, active, created_at)
     VALUES (?, ?, ?, ?, 'admin', 1, ?)
-  \`).bind(
+  `).bind(
     randomId(),
     username,
     credentials.passwordHash,
@@ -197,11 +197,11 @@ async function login(request, env, headers) {
     return json({ error: "Identifiants manquants." }, 400, headers);
   }
 
-  const user = await env.DB.prepare(\`
+  const user = await env.DB.prepare(`
     SELECT id, username, password_hash, password_salt, role, active
     FROM users
     WHERE username = ? COLLATE NOCASE
-  \`).bind(username).first();
+  `).bind(username).first();
 
   if (!user || !user.active) {
     return json({ error: "Identifiant ou mot de passe incorrect." }, 401, headers);
@@ -218,7 +218,7 @@ async function login(request, env, headers) {
   const now = Math.floor(Date.now() / 1000);
   const expiresAt = now + SESSION_DAYS * 24 * 60 * 60;
 
-  await env.DB.prepare(\`
+  await env.DB.prepare(`
     INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at)
     VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET
@@ -226,7 +226,7 @@ async function login(request, env, headers) {
       token_hash = excluded.token_hash,
       expires_at = excluded.expires_at,
       created_at = excluded.created_at
-  \`).bind(randomId(), user.id, tokenHash, expiresAt, now).run();
+  `).bind(randomId(), user.id, tokenHash, expiresAt, now).run();
 
   // Enregistre la dernière connexion réussie.
   await env.DB.prepare(
@@ -427,12 +427,12 @@ async function createUser(request, env, headers) {
 
   const now = Math.floor(Date.now() / 1000);
 
-  await env.DB.prepare(\`
+  await env.DB.prepare(`
     INSERT INTO users
       (id, username, password_hash, password_salt, role, active, created_at,
        last_login_at, search_count)
     VALUES (?, ?, ?, ?, 'user', 1, ?, NULL, 0)
-  \`).bind(
+  `).bind(
     randomId(),
     body.username,
     credentials.passwordHash,
@@ -478,11 +478,11 @@ async function updateUser(request, env, id, headers) {
       return json({ error: error.message }, 400, headers);
     }
 
-    await env.DB.prepare(\`
+    await env.DB.prepare(`
       UPDATE users
       SET password_hash = ?, password_salt = ?
       WHERE id = ?
-    \`).bind(credentials.passwordHash, credentials.salt, id).run();
+    `).bind(credentials.passwordHash, credentials.salt, id).run();
 
     await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id).run();
   }
@@ -511,7 +511,7 @@ async function deleteUser(request, env, id, headers) {
 }
 
 function adminPage() {
-  const html = \`<!doctype html>
+  const html = `<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -829,7 +829,7 @@ start();
 })();
 </script>
 </body>
-</html>\`;
+</html>`;
 
   return new Response(html, {
     headers: {
@@ -1035,12 +1035,12 @@ async function handle(request, env) {
     const admin = await requireAdmin(request, env);
     if (!admin) return json({ error: "Accès refusé." }, 401, headers);
 
-    const result = await env.DB.prepare(\`
+    const result = await env.DB.prepare(`
       SELECT id, username, role, active, created_at,
              last_login_at, search_count
       FROM users
       ORDER BY created_at DESC
-    \`).all();
+    `).all();
 
     return json({ users: result.results || [] }, 200, headers);
   }
