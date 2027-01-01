@@ -1844,7 +1844,8 @@ function renderListingToggle(items, currency = "EUR") {
   const rows = (Array.isArray(items) ? items : []).map(item => {
     const price = Number(String(item?.numericPrice ?? item?.price ?? "").replace(",", "."));
     const url = item?.itemWebUrl || item?.url || item?.item_url || item?.link || "";
-    return { title: String(item?.title || "Annonce sans titre"), price, url };
+    return { title: String(item?.title || "Annonce sans titre"), price, url,
+      displayPrice: String(item?.displayPrice || "") };
   }).filter(item => Number.isFinite(item.price) && item.price > 0 &&
     (String(item.url).startsWith("https://") || String(item.url).startsWith("http://")))
     .sort((a, b) => a.price - b.price).slice(0, 5);
@@ -1854,7 +1855,7 @@ function renderListingToggle(items, currency = "EUR") {
     <div class="listing-list" hidden>
       ${rows.map(item => `<a class="listing-item" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
         <span class="listing-item-title">${escapeHtml(item.title)}</span>
-        <strong>${formatEbayPrice(item.price, currency)}</strong><span class="listing-item-open" aria-hidden="true">↗</span>
+        <strong>${escapeHtml(item.displayPrice || formatEbayPrice(item.price, currency))}</strong><span class="listing-item-open" aria-hidden="true">↗</span>
       </a>`).join("")}
     </div>
   </div>`;
@@ -2102,14 +2103,62 @@ async function calculateCollectionQuotes(item, output) {
   const marketplaceQuery=normalizeQueryTerms(vintedSearchTerms(["Pop",cleanBaseQuery].join(" ")));
   output.textContent="Calcul des cotes…";
   const ebayUrl=new URL("/multi-search",EBAY_WORKER_URL);ebayUrl.searchParams.set("q",marketplaceQuery);
-  ebayUrl.searchParams.set("limit","50");ebayUrl.searchParams.set("marketplaces","EBAY_FR");
+  ebayUrl.searchParams.set("limit","50");
+  ebayUrl.searchParams.set("marketplaces","EBAY_FR,EBAY_US,EBAY_DE,EBAY_IT,EBAY_ES,EBAY_NL,EBAY_BE");
   const lbcUrl=new URL("/search",LEBONCOIN_WORKER_URL);lbcUrl.searchParams.set("q",marketplaceQuery);
   const whatnotUrl=new URL("/whatnot-search",LEBONCOIN_WORKER_URL);whatnotUrl.searchParams.set("q",vintedQuery);
   const results=await Promise.allSettled([collectionFetchJson(ebayUrl),collectionFetchJson(lbcUrl),fetchCollectionVintedStats(item),collectionFetchJson(whatnotUrl)]);
-  const quotes=[];
-  const addQuote=(label,stats)=>{if(stats&&stats.count>0&&Number.isFinite(stats.median))quotes.push({label,value:stats.median,count:stats.count});};
-  if(results[0].status==="fulfilled"){const market=results[0].value.markets?.EBAY_FR||{};
-    addQuote("eBay France",getEbayStats({items:market.items||[],total:market.total||0},"EUR",marketplaceQuery,stickers));}
+  const quotes=[], warnings=[];
+  const addQuote=(label,stats,display)=>{if(stats&&stats.count>0&&Number.isFinite(stats.median))
+    quotes.push({label,value:stats.median,count:stats.count,display:display||formatEbayPrice(stats.median,"EUR")});};
+  let ebayData=null;
+  if(results[0].status==="fulfilled") {
+    ebayData=results[0].value;
+    const markets=ebayData.markets||{};
+    const fr=markets.EBAY_FR||{};
+    addQuote("eBay France",getEbayStats({items:fr.items||[],total:fr.total||0},"EUR",marketplaceQuery,stickers));
+    // L'Europe exclut la France ici pour ne pas compter les annonces françaises deux fois dans la moyenne.
+    const europeanIds=["EBAY_DE","EBAY_IT","EBAY_ES","EBAY_NL","EBAY_BE"];
+    const europeItems=[],seenEurope=new Set();let europeTotal=0;
+    europeanIds.forEach(id=>{
+      const market=markets[id]||{};europeTotal+=Number(market.total||0);
+      (market.items||[]).forEach(entry=>{
+        const key=entry.itemId||entry.legacyItemId||entry.url||entry.itemWebUrl||[entry.title,entry.price].join("|");
+        if(!seenEurope.has(key)){seenEurope.add(key);europeItems.push(entry);}
+      });
+    });
+    const europeStats=getEbayStats({items:europeItems,total:europeTotal},"EUR",marketplaceQuery,stickers);
+    addQuote("eBay Europe",europeStats);
+
+    const fx=ebayData.exchange_rate;
+    const us=markets.EBAY_US||{};
+    if(fx&&Number.isFinite(Number(fx.rate))&&Number(fx.rate)>0) {
+      let missingShipping=0;
+      const converted=(us.items||[]).flatMap(entry=>{
+        const price=Number(String(entry.price??"").replace(",","."));
+        const shipping=Number(String(entry.shippingCost??"").replace(",","."));
+        if(entry.currency!=="USD"||!Number.isFinite(price)||price<=0||
+          !Number.isFinite(shipping)||shipping<0||entry.shippingCurrency!=="USD") {
+          missingShipping++;return [];
+        }
+        const totalUsd=price+shipping, totalEur=totalUsd*Number(fx.rate);
+        return [{...entry,price:totalEur,currency:"EUR",originalTotalUsd:totalUsd,
+          displayPrice:formatEbayPrice(totalUsd,"USD")+" (article + livraison) · "+formatEbayPrice(totalEur,"EUR")}];
+      });
+      const usStats=getEbayStats({items:converted,total:us.total||0},"EUR",marketplaceQuery,stickers);
+      const retainedUsd=usStats.items.map(entry=>Number(entry.originalTotalUsd)).filter(Number.isFinite).sort((a,b)=>a-b);
+      const usdMedian=retainedUsd.length%2?retainedUsd[Math.floor(retainedUsd.length/2)]:
+        (retainedUsd[retainedUsd.length/2-1]+retainedUsd[retainedUsd.length/2])/2;
+      addQuote("eBay US",usStats,usStats.count?
+        formatEbayPrice(usStats.median,"EUR")+" (médiane d'origine : "+formatEbayPrice(usdMedian,"USD")+")":undefined);
+      if(missingShipping)warnings.push("eBay US : "+missingShipping+" annonce(s) écartée(s), frais de livraison absents ou non exprimés en USD.");
+      if(!usStats.count)warnings.push("eBay US : aucune annonce avec prix et livraison exploitables.");
+    } else {
+      warnings.push("eBay US non intégré : taux USD/EUR indisponible. Le Worker eBay doit être mis à jour et déployé dans Cloudflare.");
+    }
+  } else {
+    warnings.push("eBay indisponible : "+(results[0].reason?.message||"erreur inconnue"));
+  }
   if(results[1].status==="fulfilled")addQuote("Leboncoin",getLeboncoinStats(results[1].value,stickers));
   if(results[2].status==="fulfilled")addQuote("Vinted",results[2].value);
   if(results[3].status==="fulfilled")addQuote("Whatnot France",getWhatnotStats(results[3].value,"EUR",stickers));
@@ -2124,10 +2173,14 @@ async function calculateCollectionQuotes(item, output) {
     '<div>Écartées — sticker : '+Number(d.sticker||0)+' · mots exclus : '+Number(d.excludedKeyword||0)+' · lots : '+Number(d.lot||0)+'</div>'+
     '<div>Retenues avant IQR : '+Number(d.retainedBeforeIqr||0)+' · écartées par IQR : '+Number(d.excludedByIqr||0)+'</div>'+
     (d.errors?.length?'<small>'+escapeHtml(d.errors.join(" · "))+'</small>':'')+'</div>':'<div class="collection-quote-diagnostic">Diagnostic Vinted indisponible : '+escapeHtml(results[2].reason?.message||"réponse non disponible")+'</div>';
+  const breakdownHtml=quotes.length?'<div class="collection-quote-diagnostic"><strong>Détail des cotes intégrées</strong>'+
+    quotes.map(q=>'<div>'+escapeHtml(q.label)+' : '+escapeHtml(q.display)+' · '+Number(q.count)+' annonce(s)</div>').join("")+'</div>':'';
+  const warningHtml=warnings.length?'<div class="collection-quote-diagnostic"><strong>À signaler</strong>'+
+    warnings.map(w=>'<div>'+escapeHtml(w)+'</div>').join("")+'</div>':'';
   output.innerHTML='<div class="collection-quote-card"><div class="collection-quote-total"><span>Cote moyenne</span><strong>'+
     (average===null?"Indisponible":formatEbayPrice(average,"EUR"))+'</strong></div>'+
     (stickers.length?'<small class="field-help">Filtre strict : '+escapeHtml(stickerTerms.join(" + "))+'</small>':'')+
-    diagnosticHtml+'</div>';
+    breakdownHtml+warningHtml+diagnosticHtml+'</div>';
   return average===null ? null : { average, quotes };
 }
 
