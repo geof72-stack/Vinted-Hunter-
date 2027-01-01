@@ -203,6 +203,29 @@
     logout.style.setProperty("padding", "9px 12px", "important");
     accountActions.append(notificationButton, logout);
 
+    // Accès au tableau de consommation réservé à l'administrateur.
+    if (String(user.role || "").toLowerCase() === "admin") {
+      const apiUsageLink = document.createElement("a");
+      apiUsageLink.id = "cotepopApiUsageLink";
+      apiUsageLink.href = "consommation.html";
+      apiUsageLink.textContent = "📊 Consommation API — Tableau de suivi";
+      apiUsageLink.style.setProperty("display", "block", "important");
+      apiUsageLink.style.setProperty("flex", "0 0 100%", "important");
+      apiUsageLink.style.setProperty("width", "100%", "important");
+      apiUsageLink.style.setProperty("box-sizing", "border-box", "important");
+      apiUsageLink.style.setProperty("margin", "2px 0 0", "important");
+      apiUsageLink.style.setProperty("padding", "11px 13px", "important");
+      apiUsageLink.style.setProperty("border", "1px solid #31516b", "important");
+      apiUsageLink.style.setProperty("border-radius", "10px", "important");
+      apiUsageLink.style.setProperty("background", "#142b40", "important");
+      apiUsageLink.style.setProperty("color", "#a5f3fc", "important");
+      apiUsageLink.style.setProperty("font-size", "13px", "important");
+      apiUsageLink.style.setProperty("font-weight", "700", "important");
+      apiUsageLink.style.setProperty("text-align", "center", "important");
+      apiUsageLink.style.setProperty("text-decoration", "none", "important");
+      bar.appendChild(apiUsageLink);
+    }
+
     // Le rôle administrateur est appliqué par app.js : le bouton Stickers reste dans la navigation pour les admins.
     const stickersTab = document.getElementById("stickersTab");
     if (stickersTab && String(user.role || "").toLowerCase() !== "admin") {
