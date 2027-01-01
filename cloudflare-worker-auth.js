@@ -842,6 +842,111 @@ start();
   });
 }
 
+// ==========================================
+// TABLEAU DE CONSOMMATION API (ADMIN UNIQUEMENT)
+// Aucune donnée n'est enregistrée en D1.
+// ==========================================
+
+async function fetchUsageProvider(url, headers) {
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers,
+      signal: AbortSignal.timeout(12000),
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        available: false,
+        error: response.status === 401 ? "Clé API invalide." :
+          response.status === 429 ? "Limite de consultation atteinte, réessaie plus tard." :
+          "Le fournisseur a répondu avec une erreur HTTP " + response.status + "."
+      };
+    }
+    return { available: true, data };
+  } catch (error) {
+    return {
+      available: false,
+      error: error?.name === "TimeoutError" || error?.name === "AbortError"
+        ? "Le fournisseur met trop de temps à répondre."
+        : "Fournisseur temporairement inaccessible."
+    };
+  }
+}
+
+async function getAdminApiUsage(request, env, headers) {
+  const admin = await requireAdmin(request, env);
+  if (!admin) return json({ error: "Accès réservé à l'administrateur." }, 403, headers);
+
+  const tasks = [
+    env.APISH_API_KEY
+      ? fetchUsageProvider("https://api.api.sh/v1/account", { "x-api-key": env.APISH_API_KEY, "Accept": "application/json" })
+      : Promise.resolve({ available: false, error: "Secret APISH_API_KEY absent du Worker Auth." }),
+    env.REEFAPI_API_KEY
+      ? fetchUsageProvider("https://api.reefapi.com/account/v1/credits", { "x-api-key": env.REEFAPI_API_KEY, "Accept": "application/json" })
+      : Promise.resolve({ available: false, error: "Secret REEFAPI_API_KEY absent du Worker Auth." }),
+    env.WHATNOT_API_KEY
+      ? fetchUsageProvider("https://whatnot-scraper.omkar.cloud/account/usage", { "API-Key": env.WHATNOT_API_KEY, "Accept": "application/json" })
+      : Promise.resolve({ available: false, error: "Secret WHATNOT_API_KEY absent du Worker Auth." })
+  ];
+
+  const [apish, reefapi, omkar] = await Promise.all(tasks);
+  let openai = {
+    available: false,
+    message: "Le cumul OpenAI nécessite une clé Admin API OpenAI distincte. La clé OPENAI_API_KEY du Worker Vision ne suffit pas."
+  };
+
+  if (env.OPENAI_ADMIN_API_KEY) {
+    const endTime = Math.floor(Date.now() / 1000);
+    const startTime = endTime - 30 * 24 * 60 * 60;
+    const params = new URLSearchParams({
+      start_time: String(startTime),
+      end_time: String(endTime),
+      bucket_width: "1d",
+      limit: "31"
+    });
+    const [usage, costs] = await Promise.all([
+      fetchUsageProvider("https://api.openai.com/v1/organization/usage/completions?" + params.toString(), {
+        "Authorization": "Bearer " + env.OPENAI_ADMIN_API_KEY,
+        "Accept": "application/json"
+      }),
+      fetchUsageProvider("https://api.openai.com/v1/organization/costs?" + params.toString(), {
+        "Authorization": "Bearer " + env.OPENAI_ADMIN_API_KEY,
+        "Accept": "application/json"
+      })
+    ]);
+    if (usage.available && costs.available) {
+      const usageRows = (usage.data.data || []).flatMap(bucket => bucket.results || []);
+      const costRows = (costs.data.data || []).flatMap(bucket => bucket.results || []);
+      openai = {
+        available: true,
+        period_days: 30,
+        input_tokens: usageRows.reduce((sum, row) => sum + Number(row.input_tokens || 0), 0),
+        output_tokens: usageRows.reduce((sum, row) => sum + Number(row.output_tokens || 0), 0),
+        requests: usageRows.reduce((sum, row) => sum + Number(row.num_model_requests || 0), 0),
+        costs: costRows.reduce((sum, row) => sum + Number(row.amount?.value || 0), 0),
+        currency: costRows[0]?.amount?.currency || "usd",
+        scope: "organisation",
+        note: "Cumul de l'organisation OpenAI sur 30 jours, pas nécessairement limité à CotePop."
+      };
+    } else {
+      openai = {
+        available: false,
+        error: usage.error || costs.error || "Lecture des statistiques OpenAI impossible."
+      };
+    }
+  }
+
+  return json({
+    updated_at: new Date().toISOString(),
+    apish,
+    reefapi,
+    omkar,
+    openai
+  }, 200, headers);
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -862,6 +967,10 @@ async function handle(request, env) {
 
   if (path === "/" && method === "GET") {
     return json({ service: "CotePop Auth", status: "ok" }, 200, headers);
+  }
+
+  if (path === "/admin/api-usage" && method === "GET") {
+    return getAdminApiUsage(request, env, headers);
   }
 
   if (path === "/admin/status" && method === "GET") {
