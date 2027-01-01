@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>CotePop — Consommation API</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;padding:20px;background:#0b1424;color:#e5edf7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    main{max-width:850px;margin:0 auto}
+    a{color:#67e8f9;text-decoration:none}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+    h1{font-size:25px;margin:0 0 5px}
+    .muted{color:#94a3b8;font-size:13px}
+    .actions{display:flex;gap:10px;align-items:center}
+    button{border:0;border-radius:9px;padding:10px 14px;background:#0891b2;color:#fff;font-weight:700;font-size:14px}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+    .card{padding:17px;border:1px solid #293d57;border-radius:14px;background:#142238;min-width:0}
+    .card h2{font-size:16px;margin:0 0 13px}
+    .value{font-size:24px;font-weight:800;letter-spacing:-.4px}
+    .line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #293d57;font-size:13px}
+    .line strong{text-align:right;overflow-wrap:anywhere}
+    .status{font-size:12px;color:#94a3b8;margin-top:12px;line-height:1.5}
+    .error{color:#fca5a5}
+    .ok{color:#86efac}
+    .notice{margin:16px 0;padding:13px 15px;border:1px solid #334b69;border-radius:12px;background:#101e31;color:#cbd5e1;font-size:13px;line-height:1.5}
+    #message{margin:15px 0;color:#cbd5e1;font-size:13px}
+    @media(max-width:600px){body{padding:15px}.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.actions{width:100%}button{flex:1}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><h1>Consommation API</h1><div class="muted">Consultation en direct — aucun historique enregistré</div></div>
+    <div class="actions"><a href="index.html">← Retour à CotePop</a><button id="refresh" type="button">Actualiser</button></div>
+  </div>
+  <div id="message" role="status">Vérification de l'accès administrateur…</div>
+  <section class="grid" id="cards" hidden>
+    <article class="card" id="apish"></article>
+    <article class="card" id="reefapi"></article>
+    <article class="card" id="omkar"></article>
+    <article class="card" id="openai"></article>
+  </section>
+  <div class="notice">Les chiffres sont demandés directement aux fournisseurs lorsque tu actualises cette page. Aucun relevé n'est conservé par CotePop. Les informations OpenAI, si activées, couvrent le compte/organisation OpenAI et peuvent inclure d'autres projets.</div>
+  <div class="muted" id="updated"></div>
+</main>
+<script>
+(() => {
+  const AUTH_URL = "https://cotepop-auth.geoffray72-belliot.workers.dev";
+  const TOKEN_KEY = "cotepop_session_token";
+  const $ = id => document.getElementById(id);
+  const number = value => Number(value || 0).toLocaleString("fr-FR");
+  const euro = value => Number(value || 0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+  function line(label,value){return '<div class="line"><span>'+label+'</span><strong>'+value+'</strong></div>'}
+  function stateCard(id,title,body,status){
+    $(id).innerHTML='<h2>'+title+'</h2>'+body+'<div class="status '+(status.ok?'ok':'error')+'">'+status.text+'</div>';
+  }
+  function providerError(id,title,result){
+    stateCard(id,title,'<div class="muted">'+(result.error||result.message||"Données indisponibles")+'</div>',{ok:false,text:"Non disponible"});
+  }
+  function render(data){
+    const a=data.apish||{};
+    if(a.available){
+      const d=a.data||{}, credits=d.credits||{};
+      const buckets=Array.isArray(credits)?credits.map(x=>line(x.name||x.type||"Crédits",number(x.remaining??x.balance??x.credits))).join(""):"";
+      const available=d.credits_remaining??d.remaining_credits??credits.remaining??credits.total_remaining;
+      stateCard("apish","API.SH",'<div class="value">'+(available==null?'Solde détaillé':number(available))+'</div><div class="muted">Crédits disponibles</div>'+line("Consommés aujourd’hui",number(d.credits_spent_today??d.spent_today)) + line("Consommés ce mois",number(d.credits_spent_this_month??d.spent_this_month))+buckets,{ok:true,text:"Solde consulté en direct"});
+    } else providerError("apish","API.SH",a);
+    const r=data.reefapi||{};
+    if(r.available){
+      const d=r.data||{}, root=d.data||d;
+      stateCard("reefapi","ReefAPI",'<div class="value">'+number(root.remaining)+'</div><div class="muted">Crédits restants</div>'+line("Crédits utilisés",number(root.used))+line("Crédits accordés",number(root.granted)),{ok:true,text:"Solde consulté en direct"});
+    } else providerError("reefapi","ReefAPI",r);
+    const o=data.omkar||{};
+    if(o.available){
+      const d=o.data||{};
+      stateCard("omkar","Omkar — Whatnot",'<div class="value">'+number(d.requests_remaining)+'</div><div class="muted">Requêtes restantes</div>'+line("Requêtes utilisées",number(d.requests_used))+line("Limite",number(d.requests_limit))+line("Renouvellement",d.renews_at?new Date(d.renews_at).toLocaleString("fr-FR"):"Non communiqué"),{ok:true,text:"Quota consulté en direct"});
+    } else providerError("omkar","Omkar — Whatnot",o);
+    const p=data.openai||{};
+    if(p.available){
+      stateCard("openai","OpenAI Vision",'<div class="value">'+number(p.requests)+'</div><div class="muted">Requêtes sur 30 jours (organisation)</div>'+line("Tokens entrants",number(p.input_tokens))+line("Tokens sortants",number(p.output_tokens))+line("Coût organisation",Number(p.costs||0).toLocaleString("fr-FR",{style:"currency",currency:String(p.currency||"usd").toUpperCase()})) ,{ok:true,text:p.note||"Statistiques consultées en direct"});
+    } else {
+      stateCard("openai","OpenAI Vision",'<div class="muted">'+(p.message||p.error||"Statistiques indisponibles")+'</div><p><a href="https://platform.openai.com/usage" target="_blank" rel="noopener noreferrer">Ouvrir le tableau de bord OpenAI ↗</a></p>',{ok:false,text:"Configuration complémentaire nécessaire"});
+    }
+    $("updated").textContent="Dernière actualisation : "+new Date(data.updated_at).toLocaleString("fr-FR");
+  }
+  async function load(){
+    $("refresh").disabled=true;$("message").textContent="Récupération des consommations…";
+    try{
+      const token=localStorage.getItem(TOKEN_KEY);
+      if(!token) throw new Error("Session absente. Reconnecte-toi à CotePop.");
+      const response=await fetch(AUTH_URL+"/admin/api-usage",{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+      const data=await response.json().catch(()=>({}));
+      if(response.status===401||response.status===403) throw new Error("Accès réservé au compte administrateur.");
+      if(!response.ok) throw new Error(data.error||"Consultation impossible.");
+      $("cards").hidden=false;$("message").textContent="Consommations récupérées.";render(data);
+    }catch(error){$("cards").hidden=true;$("message").textContent=error.message||"Erreur de connexion."}
+    finally{$("refresh").disabled=false}
+  }
+  $("refresh").addEventListener("click",load);
+  load();
+})();
+</script>
+</body>
+</html>
