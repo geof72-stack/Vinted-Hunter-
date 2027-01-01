@@ -2154,7 +2154,7 @@ async function calculateCollectionQuotes(item, output) {
       if(missingShipping)warnings.push("eBay US : "+missingShipping+" annonce(s) écartée(s), frais de livraison absents ou non exprimés en USD.");
       if(!usStats.count)warnings.push("eBay US : aucune annonce avec prix et livraison exploitables.");
     } else {
-      warnings.push("eBay US non intégré : taux USD/EUR indisponible. Le Worker eBay doit être mis à jour et déployé dans Cloudflare.");
+      warnings.push("eBay US non intégré : "+(ebayData.exchange_rate_error||"taux USD/EUR absent dans la réponse du Worker eBay")+". Aucune conversion approximative n’a été utilisée.");
     }
   } else {
     warnings.push("eBay indisponible : "+(results[0].reason?.message||"erreur inconnue"));
